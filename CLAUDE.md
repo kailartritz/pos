@@ -2,6 +2,11 @@
 
 This is a point-of-sale (POS) system.
 
+## Environment (required)
+
+- This project requires PHP 8.4 or newer. The `pos.test` Herd site is isolated to 8.4, but the CLI uses Herd's global PHP version.
+- At the start of a session, run `php -v`. If it reports anything older than 8.4, plain `php artisan` and the Laravel Boost MCP server will fail with a Composer platform error. Tell the user and suggest `herd use 8.4` (then restarting the session so Boost reconnects). Until then, run commands with `herd php artisan ...`.
+
 ## UI consistency (required)
 
 Every page must look the same. To keep it that way:
