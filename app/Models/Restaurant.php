@@ -4,10 +4,12 @@ namespace App\Models;
 
 use App\Support\Constants;
 use Database\Factories\RestaurantFactory;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Storage;
 
 class Restaurant extends Model
 {
@@ -23,7 +25,6 @@ class Restaurant extends Model
         'city',
         'state',
         'zip',
-        'logo_url',
         'website_url',
         'status',
     ];
@@ -41,6 +42,23 @@ class Restaurant extends Model
     public function createdBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by_id');
+    }
+
+    /**
+     * Public URL of the uploaded logo, or null when the restaurant has none.
+     *
+     * @return Attribute<?string, never>
+     */
+    protected function logoUrl(): Attribute
+    {
+        return Attribute::get(fn (): ?string => $this->logo_path
+            ? Storage::disk('public')->url($this->logo_path)
+            : null);
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->status === 'A';
     }
 
     public function statusLabel(): string

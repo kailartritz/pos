@@ -5,5 +5,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'system.admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/restaurants', [RestaurantController::class, 'index'])->name('restaurants.index');
-    Route::post('/restaurants/{restaurant}/approve', [RestaurantController::class, 'approve'])->name('restaurants.approve');
+    Route::get('/restaurants/{restaurant}/edit', [RestaurantController::class, 'edit'])->whereUuid('restaurant')->name('restaurants.edit');
+    Route::put('/restaurants/{restaurant}', [RestaurantController::class, 'update'])->whereUuid('restaurant')->name('restaurants.update');
+    Route::post('/restaurants/approval', [RestaurantController::class, 'approval'])->name('restaurants.approval');
 });

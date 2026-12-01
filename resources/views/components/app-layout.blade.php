@@ -9,18 +9,35 @@
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="min-h-screen bg-[#FDFDFC] text-[#1b1b18] antialiased dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
-        <header class="mx-auto flex w-full max-w-4xl items-center justify-end gap-4 px-6 py-6 text-sm">
-            <span class="text-[#706f6c] dark:text-[#A1A09A]">{{ auth()->user()->full_name }}</span>
-            @if (auth()->user()->system_admin)
-                <a href="{{ route('admin.restaurants.index') }}" class="rounded-sm border border-[#19140035] px-5 py-1.5 dark:border-[#3E3E3A]">Admin</a>
-            @endif
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <button type="submit" class="rounded-sm border border-[#19140035] px-5 py-1.5 dark:border-[#3E3E3A]">Log out</button>
-            </form>
+    <body class="min-h-screen bg-canvas text-ink antialiased">
+        <header class="border-b border-line bg-surface">
+            <div class="mx-auto flex w-full max-w-5xl items-center justify-between gap-4 px-6 py-4">
+                <div class="flex items-center gap-8">
+                    <a href="{{ route('dashboard') }}" class="text-lg font-semibold tracking-tight">{{ config('app.name') }}</a>
+
+                    <nav class="flex items-center gap-6">
+                        <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'restaurants.*')">My restaurants</x-nav-link>
+                        @if (auth()->user()->system_admin)
+                            <x-nav-link :href="route('admin.restaurants.index')" :active="request()->routeIs('admin.*')">Admin</x-nav-link>
+                        @endif
+                    </nav>
+                </div>
+
+                <x-dropdown :label="auth()->user()->full_name">
+                    <x-dropdown-item :href="route('account.show')">My account</x-dropdown-item>
+                    <form method="POST" action="{{ route('logout') }}" class="border-t border-line">
+                        @csrf
+                        <x-dropdown-item>Log out</x-dropdown-item>
+                    </form>
+                </x-dropdown>
+            </div>
         </header>
-        <main class="mx-auto w-full max-w-4xl px-6 pb-12">
+
+        <main class="mx-auto w-full max-w-5xl px-6 py-10">
+            @if (session('status'))
+                <x-alert class="mb-6">{{ session('status') }}</x-alert>
+            @endif
+
             {{ $slot }}
         </main>
     </body>

@@ -1,69 +1,25 @@
-<x-guest-layout title="Create an account">
-    <form method="POST" action="{{ route('register') }}" class="flex flex-col gap-4">
+<x-guest-layout title="Create an account" subtitle="Set up your account to start adding restaurants.">
+    <form method="POST" action="{{ route('register') }}" class="flex flex-col gap-5">
         @csrf
 
-        <div>
-            <label for="first_name" class="mb-1 block text-sm">First name</label>
-            <input id="first_name" name="first_name" type="text" value="{{ old('first_name') }}" required autofocus autocomplete="given-name" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            @error('first_name')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <x-field name="first_name" label="First name" required autofocus autocomplete="given-name" />
+            <x-field name="last_name" label="Last name" required autocomplete="family-name" />
         </div>
 
-        <div>
-            <label for="last_name" class="mb-1 block text-sm">Last name</label>
-            <input id="last_name" name="last_name" type="text" value="{{ old('last_name') }}" required autocomplete="family-name" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            @error('last_name')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
+        <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+            <x-field name="date_of_birth" label="Date of birth" type="date" required autocomplete="bday" />
+            <x-field name="state" label="State" :options="$states" placeholder-option="Select a state" required autocomplete="address-level1" />
         </div>
 
-        <div>
-            <label for="date_of_birth" class="mb-1 block text-sm">Date of birth</label>
-            <input id="date_of_birth" name="date_of_birth" type="date" value="{{ old('date_of_birth') }}" required autocomplete="bday" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            @error('date_of_birth')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
-        </div>
+        <x-field name="email" label="Email" type="email" required autocomplete="username" />
+        <x-field name="password" label="Password" type="password" required autocomplete="new-password" />
+        <x-field name="password_confirmation" label="Confirm password" type="password" required autocomplete="new-password" />
 
-        <div>
-            <label for="state" class="mb-1 block text-sm">State</label>
-            <select id="state" name="state" required autocomplete="address-level1" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-                <option value="">Select a state</option>
-                @foreach ($states as $code => $label)
-                    <option value="{{ $code }}" @selected(old('state') === $code)>{{ $label }}</option>
-                @endforeach
-            </select>
-            @error('state')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <div>
-            <label for="email" class="mb-1 block text-sm">Email</label>
-            <input id="email" name="email" type="email" value="{{ old('email') }}" required autocomplete="username" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            @error('email')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <div>
-            <label for="password" class="mb-1 block text-sm">Password</label>
-            <input id="password" name="password" type="password" required autocomplete="new-password" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            @error('password')
-                <p class="mt-1 text-sm text-[#f53003] dark:text-[#FF4433]">{{ $message }}</p>
-            @enderror
-        </div>
-
-        <div>
-            <label for="password_confirmation" class="mb-1 block text-sm">Confirm password</label>
-            <input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password" class="w-full rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-        </div>
-
-        <button type="submit" class="rounded-sm bg-[#1b1b18] px-4 py-2 text-sm font-medium text-white dark:bg-[#eeeeec] dark:text-[#1C1C1A]">Create account</button>
+        <x-button class="w-full">Create account</x-button>
     </form>
 
-    <p class="mt-6 text-sm">
-        <a href="{{ route('login') }}" class="underline underline-offset-4">Already have an account? Log in</a>
-    </p>
+    <x-slot:footer>
+        <p class="text-sm text-muted">Already have an account? <x-link :href="route('login')">Log in</x-link></p>
+    </x-slot:footer>
 </x-guest-layout>

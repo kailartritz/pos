@@ -13,7 +13,7 @@ This file is rewritten from the database after each migration.
 - city
 - state
 - zip
-- logo_url
+- logo_path
 - website_url
 - status
 - approved_at

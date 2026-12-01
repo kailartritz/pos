@@ -1,24 +1,39 @@
 <x-app-layout title="Dashboard">
-    <div class="mb-6 flex items-center justify-between gap-4">
-        <h1 class="text-lg font-medium">Your restaurants</h1>
-        @if ($restaurants->isNotEmpty())
-            <a href="{{ route('restaurants.create') }}" class="rounded-sm bg-[#1b1b18] px-4 py-2 text-sm font-medium text-white dark:bg-[#eeeeec] dark:text-[#1C1C1A]">Create a restaurant</a>
-        @endif
-    </div>
-
     @if ($restaurants->isEmpty())
-        <section class="rounded-lg bg-white p-8 text-center shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:bg-[#161615] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
-            <p class="mb-6 text-sm text-[#706f6c] dark:text-[#A1A09A]">You have not created a restaurant yet.</p>
-            <a href="{{ route('restaurants.create') }}" class="inline-block rounded-sm bg-[#1b1b18] px-5 py-2.5 text-sm font-medium text-white dark:bg-[#eeeeec] dark:text-[#1C1C1A]">Create a restaurant</a>
-        </section>
+        <div class="mx-auto max-w-md">
+            <x-page-header title="Your restaurants" />
+
+            <x-card class="text-center">
+                <p class="mb-6 text-sm text-muted">You have not created a restaurant yet.</p>
+                <x-button :href="route('restaurants.create')">Create a restaurant</x-button>
+            </x-card>
+        </div>
     @else
-        <ul class="divide-y divide-[#e3e3e0] rounded-lg bg-white shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:divide-[#3E3E3A] dark:bg-[#161615] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
-            @foreach ($restaurants as $restaurant)
-                <li class="flex items-center justify-between gap-4 px-5 py-4">
-                    <span>{{ $restaurant->name }}</span>
-                    <span class="text-sm text-[#706f6c] dark:text-[#A1A09A]">{{ $restaurant->statusLabel() }}</span>
-                </li>
-            @endforeach
-        </ul>
+        <x-page-header title="Your restaurants">
+            <x-slot:actions>
+                <x-button :href="route('restaurants.create')">Create a restaurant</x-button>
+            </x-slot:actions>
+        </x-page-header>
+
+        <x-card :padded="false">
+            <ul class="divide-y divide-line">
+                @foreach ($restaurants as $restaurant)
+                    <li class="flex items-center gap-4 px-5 py-4">
+                        <x-restaurant-logo :restaurant="$restaurant" />
+
+                        <div class="min-w-0 flex-1">
+                            @if ($restaurant->isApproved())
+                                <a href="{{ route('restaurants.show', $restaurant) }}" class="font-medium hover:underline hover:underline-offset-4">{{ $restaurant->name }}</a>
+                            @else
+                                <span class="font-medium">{{ $restaurant->name }}</span>
+                            @endif
+                            <p class="truncate text-sm text-muted">{{ $restaurant->city }}, {{ $restaurant->state }}</p>
+                        </div>
+
+                        <x-restaurant-status :restaurant="$restaurant" />
+                    </li>
+                @endforeach
+            </ul>
+        </x-card>
     @endif
 </x-app-layout>

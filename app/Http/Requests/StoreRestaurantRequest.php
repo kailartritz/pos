@@ -25,7 +25,7 @@ class StoreRestaurantRequest extends FormRequest
             'city' => ['required', 'string', 'max:255'],
             'state' => ['required', 'string', Rule::in(Constants::usStateCodes())],
             'zip' => ['required', 'string', 'max:20'],
-            'logo_url' => ['nullable', 'url', 'max:255'],
+            'logo' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'website_url' => ['nullable', 'url', 'max:255'],
         ];
     }

@@ -1,4 +1,4 @@
-@props(['title'])
+@props(['title', 'subtitle' => null])
 
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -9,15 +9,23 @@
         @fonts
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
-    <body class="bg-[#FDFDFC] text-[#1b1b18] antialiased dark:bg-[#0a0a0a] dark:text-[#EDEDEC]">
-        <main class="mx-auto flex min-h-screen w-full max-w-[335px] flex-col justify-center px-6 py-12">
-            <h1 class="mb-6 text-lg font-medium">{{ $title }}</h1>
+    <body class="bg-canvas text-ink antialiased">
+        <main class="mx-auto flex min-h-screen w-full max-w-md flex-col justify-center px-6 py-12">
+            <p class="mb-8 text-center text-lg font-semibold tracking-tight">{{ config('app.name') }}</p>
+
+            <x-page-header :title="$title" :subtitle="$subtitle" />
 
             @if (session('status'))
-                <p class="mb-4 text-sm text-[#706f6c] dark:text-[#A1A09A]">{{ session('status') }}</p>
+                <x-alert class="mb-6">{{ session('status') }}</x-alert>
             @endif
 
-            {{ $slot }}
+            <x-card>
+                {{ $slot }}
+            </x-card>
+
+            @isset($footer)
+                <div class="mt-6 flex flex-col items-center gap-2 text-center">{{ $footer }}</div>
+            @endisset
         </main>
     </body>
 </html>

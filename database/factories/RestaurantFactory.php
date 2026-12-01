@@ -24,7 +24,7 @@ class RestaurantFactory extends Factory
             'city' => fake()->city(),
             'state' => fake()->randomElement(Constants::usStateCodes()),
             'zip' => fake()->postcode(),
-            'logo_url' => null,
+            'logo_path' => null,
             'website_url' => null,
             'status' => 'P',
             'approved_at' => null,

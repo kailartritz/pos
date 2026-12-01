@@ -2,6 +2,14 @@
 
 This is a point-of-sale (POS) system.
 
+## UI consistency (required)
+
+Every page must look the same. To keep it that way:
+
+- Build pages from the shared Blade components in `resources/views/components/` (`x-button` (primary / secondary / danger), `x-icon-button` (icon-only, e.g. pencil/x), `x-field`, `x-checkbox`, `x-card`, `x-page-header`, `x-form-section`, `x-badge`, `x-alert`, `x-link`, `x-back-link`, `x-nav-link`, `x-dropdown` + `x-dropdown-item` (small menus), `x-modal` (popups; open with `data-modal-open="id"`), plus the layouts `x-app-layout` and `x-guest-layout`). Never hand-style a button, form field, or card inside a page.
+- Use the color tokens defined in `resources/css/app.css` (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, `bg-primary`, `text-danger`, `text-success`, `text-warning`, ...). Never write hex colors or `dark:` color overrides in a view; dark mode is handled by the tokens.
+- When a new visual pattern appears on a second page, turn it into a component instead of copying the markup.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

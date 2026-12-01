@@ -7,3 +7,68 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+/* Stop the page behind an open modal from scrolling. */
+html:has(dialog[open]) {
+    overflow: hidden;
+}
+
+/*
+ * Site color tokens. Pages use these names (bg-surface, text-muted, border-line, ...)
+ * instead of hex values, so light and dark mode are defined once, here.
+ */
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-field: var(--field);
+    --color-ink: var(--ink);
+    --color-muted: var(--muted);
+    --color-line: var(--line);
+    --color-line-strong: var(--line-strong);
+    --color-line-hover: var(--line-hover);
+    --color-primary: var(--primary);
+    --color-primary-hover: var(--primary-hover);
+    --color-on-primary: var(--on-primary);
+    --color-danger: var(--danger);
+    --color-on-danger: var(--on-danger);
+    --color-success: var(--success);
+    --color-warning: var(--warning);
+}
+
+:root {
+    --canvas: #fdfdfc;
+    --surface: #ffffff;
+    --field: #ffffff;
+    --ink: #1b1b18;
+    --muted: #706f6c;
+    --line: #e3e3e0;
+    --line-strong: #19140035;
+    --line-hover: #1915014a;
+    --primary: #1b1b18;
+    --primary-hover: #000000;
+    --on-primary: #ffffff;
+    --danger: #f53003;
+    --on-danger: #ffffff;
+    --success: #15803d;
+    --warning: #b45309;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --canvas: #0a0a0a;
+        --surface: #161615;
+        --field: #0a0a0a;
+        --ink: #ededec;
+        --muted: #a1a09a;
+        --line: #3e3e3a;
+        --line-strong: #3e3e3a;
+        --line-hover: #62605b;
+        --primary: #eeeeec;
+        --primary-hover: #ffffff;
+        --on-primary: #1c1c1a;
+        --danger: #ff4433;
+        --on-danger: #ffffff;
+        --success: #4ade80;
+        --warning: #fbbf24;
+    }
+}

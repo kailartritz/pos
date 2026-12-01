@@ -1,56 +1,111 @@
+@use('App\Http\Requests\RestaurantApprovalRequest')
+
 <x-app-layout title="Restaurants">
-    <h1 class="mb-6 text-lg font-medium">Restaurants</h1>
+    <x-page-header title="Restaurants">
+        <x-slot:actions>
+            @if ($hasFilters)
+                <x-button variant="secondary" :href="route('admin.restaurants.index')">Clear filters</x-button>
+            @endif
+            <x-button variant="secondary" type="button" data-modal-open="restaurant-search">Search restaurants</x-button>
+            <x-button type="button" data-modal-open="restaurant-approval">Approval</x-button>
+        </x-slot:actions>
+    </x-page-header>
 
-    <form method="GET" action="{{ route('admin.restaurants.index') }}" class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        <input name="name" value="{{ request('name') }}" placeholder="Name" class="rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-        <input name="city" value="{{ request('city') }}" placeholder="City" class="rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-        <select name="state" class="rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            <option value="">State</option>
-            @foreach ($states as $code => $label)
-                <option value="{{ $code }}" @selected(request('state') === $code)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <select name="status" class="rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-            <option value="">Status</option>
-            @foreach ($statuses as $code => $label)
-                <option value="{{ $code }}" @selected(request('status') === $code)>{{ $label }}</option>
-            @endforeach
-        </select>
-        <input name="created_by_id" value="{{ request('created_by_id') }}" placeholder="Created by ID" class="rounded-sm border border-[#e3e3e0] bg-white px-3 py-2 text-sm dark:border-[#3E3E3A] dark:bg-[#161615]">
-        <button type="submit" class="rounded-sm border border-[#19140035] px-4 py-2 text-sm dark:border-[#3E3E3A] lg:col-span-5">Search</button>
-    </form>
+    @if ($errors->hasAny(['decision', 'scope', 'restaurants']))
+        <x-alert tone="danger" class="mb-6">{{ $errors->first('restaurants') ?: $errors->first('scope') ?: $errors->first('decision') }}</x-alert>
+    @endif
 
-    <div class="overflow-x-auto rounded-lg bg-white shadow-[inset_0px_0px_0px_1px_rgba(26,26,0,0.16)] dark:bg-[#161615] dark:shadow-[inset_0px_0px_0px_1px_#fffaed2d]">
-        <table class="w-full text-left text-sm">
-            <thead>
-                <tr class="border-b border-[#e3e3e0] dark:border-[#3E3E3A]">
-                    <th class="px-4 py-3 font-medium">Name</th>
-                    <th class="px-4 py-3 font-medium">City</th>
-                    <th class="px-4 py-3 font-medium">State</th>
-                    <th class="px-4 py-3 font-medium">Status</th>
-                    <th class="px-4 py-3 font-medium">Created by</th>
-                    <th class="px-4 py-3 font-medium"></th>
-                </tr>
-            </thead>
-            <tbody>
-                @foreach ($restaurants as $restaurant)
-                    <tr class="border-b border-[#e3e3e0] last:border-0 dark:border-[#3E3E3A]">
-                        <td class="px-4 py-3">{{ $restaurant->name }}</td>
-                        <td class="px-4 py-3">{{ $restaurant->city }}</td>
-                        <td class="px-4 py-3">{{ $restaurant->state }}</td>
-                        <td class="px-4 py-3">{{ $restaurant->statusLabel() }}</td>
-                        <td class="px-4 py-3">{{ $restaurant->createdBy->full_name }}</td>
-                        <td class="px-4 py-3 text-right">
-                            @if ($restaurant->status === array_key_first($statuses))
-                                <form method="POST" action="{{ route('admin.restaurants.approve', $restaurant) }}">
-                                    @csrf
-                                    <button type="submit" class="rounded-sm bg-[#1b1b18] px-3 py-1.5 text-white dark:bg-[#eeeeec] dark:text-[#1C1C1A]">Approve</button>
-                                </form>
-                            @endif
-                        </td>
+    <x-modal id="restaurant-search" title="Search restaurants">
+        <form method="GET" action="{{ route('admin.restaurants.index') }}" class="flex flex-col gap-5">
+            <x-field name="name" label="Name" :value="request('name')" />
+            <x-field name="city" label="City" :value="request('city')" />
+
+            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <x-field name="state" label="State" :options="$states" placeholder-option="All" :value="request('state')" />
+                <x-field name="status" label="Status" :options="$statuses" placeholder-option="All" :value="request('status')" />
+            </div>
+
+            <div class="flex justify-center gap-3 border-t border-line pt-5">
+                <x-button variant="secondary" :href="route('admin.restaurants.index')">Clear filters</x-button>
+                <x-button>Search</x-button>
+            </div>
+        </form>
+    </x-modal>
+
+    {{-- The row checkboxes and the Approval popup share this form. --}}
+    <form method="POST" action="{{ route('admin.restaurants.approval') }}">
+        @csrf
+
+        <x-modal id="restaurant-approval" title="Approval">
+            {{-- "group" lets the warning and the red button appear only while Disapprove is chosen. --}}
+            <div class="group flex flex-col gap-5">
+                <x-form-section title="Action">
+                    <div class="flex gap-6">
+                        <x-checkbox type="radio" name="decision" :value="RestaurantApprovalRequest::DecisionApprove" :checked="true" label="Approve" />
+                        <x-checkbox type="radio" name="decision" :value="RestaurantApprovalRequest::DecisionDisapprove" :checked="false" label="Disapprove" />
+                    </div>
+                </x-form-section>
+
+                <x-form-section title="Apply to">
+                    <div class="flex flex-col gap-3">
+                        <x-checkbox type="radio" name="scope" :value="RestaurantApprovalRequest::ScopeSelected" :checked="false" required data-requires-selection="restaurants[]">
+                            Selected (<span data-selected-count="restaurants[]">0</span>)
+                        </x-checkbox>
+                        <x-checkbox type="radio" name="scope" :value="RestaurantApprovalRequest::ScopeAllPending" :checked="false" required>
+                            All pending ({{ $pendingCount }})
+                        </x-checkbox>
+                    </div>
+                </x-form-section>
+
+                <p class="hidden text-sm text-danger group-has-[[value=disapprove]:checked]:block">
+                    Disapproving permanently erases these restaurants and their logos. It can't be undone.
+                </p>
+
+                <div class="flex justify-center gap-3 border-t border-line pt-5">
+                    <x-button variant="secondary" type="button" data-modal-close>Cancel</x-button>
+                    <span class="contents group-has-[[value=disapprove]:checked]:hidden"><x-button>Approve</x-button></span>
+                    <span class="hidden group-has-[[value=disapprove]:checked]:contents"><x-button variant="danger">Disapprove</x-button></span>
+                </div>
+            </div>
+        </x-modal>
+
+        <x-card :padded="false" class="overflow-x-auto">
+            <table class="w-full text-left text-sm">
+                <thead>
+                    <tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
+                        <th class="px-5 py-3 font-semibold">Actions</th>
+                        <th class="px-5 py-3 font-semibold">Restaurant</th>
+                        <th class="px-5 py-3 font-semibold">Location</th>
+                        <th class="px-5 py-3 font-semibold">Status</th>
+                        <th class="px-5 py-3 font-semibold">Created by</th>
                     </tr>
-                @endforeach
-            </tbody>
-        </table>
-    </div>
+                </thead>
+                <tbody class="divide-y divide-line">
+                    @forelse ($restaurants as $restaurant)
+                        <tr>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center gap-2">
+                                    <x-checkbox name="restaurants[]" :value="$restaurant->id" :label="'Select '.$restaurant->name" hide-label :checked="false" />
+                                    <x-icon-button icon="pencil" :label="'Edit '.$restaurant->name" :href="route('admin.restaurants.edit', $restaurant)" />
+                                </div>
+                            </td>
+                            <td class="px-5 py-3">
+                                <div class="flex items-center gap-3">
+                                    <x-restaurant-logo :restaurant="$restaurant" />
+                                    <span class="font-medium">{{ $restaurant->name }}</span>
+                                </div>
+                            </td>
+                            <td class="px-5 py-3 text-muted">{{ $restaurant->city }}, {{ $restaurant->state }}</td>
+                            <td class="px-5 py-3"><x-restaurant-status :restaurant="$restaurant" /></td>
+                            <td class="px-5 py-3">{{ $restaurant->createdBy->full_name }}</td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="px-5 py-10 text-center text-muted">No restaurants match your search.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </x-card>
+    </form>
 </x-app-layout>
