@@ -24,6 +24,11 @@ Every list of records (filter, sort, paginate) is a data grid, never a hand-buil
 - Cells are escaped text (`->text(fn ($row) => ...)`) or a Blade cell view (`->view('...')`, receives `$row`). Never build HTML strings in PHP.
 - Grid styles are the plain-CSS `.data-grid-*` classes in `resources/css/app.css`, written on the color variables (`var(--surface)`, `var(--line)`, ...). Style the grid there, not with Tailwind classes in the grid view.
 
+## Running tests (required)
+
+- Run only the tests that cover the change (a file path or `--filter`). Never run the full suite (`php artisan test` with no path or filter), not even before a commit, and don't ask the user to run it. It takes too long.
+- This overrides the "ask the user to run the complete suite" line in the Laravel Boost guidelines below.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 
