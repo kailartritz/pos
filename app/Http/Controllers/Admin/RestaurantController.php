@@ -8,37 +8,17 @@ use App\Http\Requests\UpdateRestaurantRequest;
 use App\Models\Restaurant;
 use App\Support\Constants;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class RestaurantController extends Controller
 {
-    public function index(Request $request): View
+    /**
+     * The restaurant list itself is the RestaurantsGrid Livewire component.
+     */
+    public function index(): View
     {
-        $restaurants = Restaurant::query()
-            ->with('createdBy')
-            ->when($request->filled('name'), function ($query) use ($request): void {
-                $query->where('name', 'like', '%'.$request->string('name').'%');
-            })
-            ->when($request->filled('city'), function ($query) use ($request): void {
-                $query->where('city', 'like', '%'.$request->string('city').'%');
-            })
-            ->when($request->filled('state'), function ($query) use ($request): void {
-                $query->where('state', $request->string('state')->toString());
-            })
-            ->when($request->filled('status'), function ($query) use ($request): void {
-                $query->where('status', $request->string('status')->toString());
-            })
-            ->orderByRaw('case when status = ? then 0 else 1 end', [array_key_first(Constants::RESTAURANT_STATUS)])
-            ->orderBy('name')
-            ->get();
-
         return view('admin.restaurants.index', [
-            'restaurants' => $restaurants,
-            'states' => Constants::US_STATES,
-            'statuses' => Constants::RESTAURANT_STATUS,
-            'hasFilters' => $request->anyFilled(['name', 'city', 'state', 'status']),
             'pendingCount' => Restaurant::query()->where('status', array_key_first(Constants::RESTAURANT_STATUS))->count(),
         ]);
     }

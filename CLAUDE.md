@@ -15,6 +15,15 @@ Every page must look the same. To keep it that way:
 - Use the color tokens defined in `resources/css/app.css` (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, `bg-primary`, `text-danger`, `text-success`, `text-warning`, ...). Never write hex colors or `dark:` color overrides in a view; dark mode is handled by the tokens.
 - When a new visual pattern appears on a second page, turn it into a component instead of copying the markup.
 
+## Data grids (required)
+
+Every list of records (filter, sort, paginate) is a data grid, never a hand-built `<table>`.
+
+- A grid is a Livewire class that extends `App\Livewire\DataGrid\DataGrid` (example: `app/Livewire/Admin/RestaurantsGrid.php`). It declares `query()`, `columns()` (`Column`), optional `filters()` (`Filter::text`, `Filter::select`, `Filter::dateRange`) and `authorizeAccess()`. Every grid must check access in `authorizeAccess()`: Livewire updates skip the page route's middleware.
+- All grids share one view, `resources/views/livewire/data-grid.blade.php`. Don't give a grid its own table markup.
+- Cells are escaped text (`->text(fn ($row) => ...)`) or a Blade cell view (`->view('...')`, receives `$row`). Never build HTML strings in PHP.
+- Grid styles are the plain-CSS `.data-grid-*` classes in `resources/css/app.css`, written on the color variables (`var(--surface)`, `var(--line)`, ...). Style the grid there, not with Tailwind classes in the grid view.
+
 <laravel-boost-guidelines>
 === foundation rules ===
 

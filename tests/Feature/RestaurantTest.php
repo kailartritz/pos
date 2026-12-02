@@ -163,17 +163,17 @@ test('the admin table lists pending restaurants first and can be searched', func
         ->toBeLessThan(strpos($response->getContent(), 'Approved Place'));
 
     $this->actingAs($admin)
-        ->get(route('admin.restaurants.index', ['name' => 'Pending']))
+        ->get(route('admin.restaurants.index', ['filter' => ['name' => 'Pending']]))
         ->assertSee('Pending Place')
         ->assertDontSee('Approved Place');
 
     $this->actingAs($admin)
-        ->get(route('admin.restaurants.index', ['city' => 'Dallas']))
+        ->get(route('admin.restaurants.index', ['filter' => ['city' => 'Dallas']]))
         ->assertSee('Approved Place')
         ->assertDontSee('Pending Place');
 
     $this->actingAs($admin)
-        ->get(route('admin.restaurants.index', ['state' => 'TX', 'status' => 'P']))
+        ->get(route('admin.restaurants.index', ['filter' => ['state' => 'TX', 'status' => 'P']]))
         ->assertSee('Pending Place')
         ->assertDontSee('Approved Place');
 });
@@ -244,10 +244,10 @@ test('the admin page shows clear filters beside search only while a search is ac
     $admin = User::factory()->create(['system_admin' => true]);
 
     $unfiltered = $this->actingAs($admin)->get(route('admin.restaurants.index'));
-    $filtered = $this->actingAs($admin)->get(route('admin.restaurants.index', ['city' => 'Austin']));
+    $filtered = $this->actingAs($admin)->get(route('admin.restaurants.index', ['filter' => ['city' => 'Austin']]));
 
-    // The search popup always has its own "Clear filters"; the page adds a second one only while filtering.
-    $unfiltered->assertOk()->assertSee('data-modal-open="restaurant-search"', false);
+    // The search popup always has its own "Clear filters"; the grid adds a second one only while filtering.
+    $unfiltered->assertOk()->assertSee('-search">Search</button>', false);
     expect(substr_count($unfiltered->getContent(), 'Clear filters'))->toBe(1)
         ->and(substr_count($filtered->getContent(), 'Clear filters'))->toBe(2);
 });

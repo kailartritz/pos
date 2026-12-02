@@ -67,3 +67,12 @@ const refreshSelections = () => {
 
 document.addEventListener('change', refreshSelections);
 refreshSelections();
+
+// A Livewire re-render (e.g. a data grid changing page) can add or remove checkboxes.
+const watchLivewireRenders = () => window.Livewire.hook('morphed', refreshSelections);
+
+if (window.Livewire) {
+    watchLivewireRenders();
+} else {
+    document.addEventListener('livewire:init', watchLivewireRenders);
+}

@@ -3,10 +3,6 @@
 <x-app-layout title="Restaurants">
     <x-page-header title="Restaurants">
         <x-slot:actions>
-            @if ($hasFilters)
-                <x-button variant="secondary" :href="route('admin.restaurants.index')">Clear filters</x-button>
-            @endif
-            <x-button variant="secondary" type="button" data-modal-open="restaurant-search">Search restaurants</x-button>
             <x-button type="button" data-modal-open="restaurant-approval">Approval</x-button>
         </x-slot:actions>
     </x-page-header>
@@ -15,25 +11,8 @@
         <x-alert tone="danger" class="mb-6">{{ $errors->first('restaurants') ?: $errors->first('scope') ?: $errors->first('decision') }}</x-alert>
     @endif
 
-    <x-modal id="restaurant-search" title="Search restaurants">
-        <form method="GET" action="{{ route('admin.restaurants.index') }}" class="flex flex-col gap-5">
-            <x-field name="name" label="Name" :value="request('name')" />
-            <x-field name="city" label="City" :value="request('city')" />
-
-            <div class="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                <x-field name="state" label="State" :options="$states" placeholder-option="All" :value="request('state')" />
-                <x-field name="status" label="Status" :options="$statuses" placeholder-option="All" :value="request('status')" />
-            </div>
-
-            <div class="flex justify-center gap-3 border-t border-line pt-5">
-                <x-button variant="secondary" :href="route('admin.restaurants.index')">Clear filters</x-button>
-                <x-button>Search</x-button>
-            </div>
-        </form>
-    </x-modal>
-
-    {{-- The row checkboxes and the Approval popup share this form. --}}
-    <form method="POST" action="{{ route('admin.restaurants.approval') }}">
+    {{-- The grid's row checkboxes join this form through form="restaurant-approval-form". --}}
+    <form id="restaurant-approval-form" method="POST" action="{{ route('admin.restaurants.approval') }}">
         @csrf
 
         <x-modal id="restaurant-approval" title="Approval">
@@ -68,44 +47,7 @@
                 </div>
             </div>
         </x-modal>
-
-        <x-card :padded="false" class="overflow-x-auto">
-            <table class="w-full text-left text-sm">
-                <thead>
-                    <tr class="border-b border-line text-xs uppercase tracking-wider text-muted">
-                        <th class="px-5 py-3 font-semibold">Actions</th>
-                        <th class="px-5 py-3 font-semibold">Restaurant</th>
-                        <th class="px-5 py-3 font-semibold">Location</th>
-                        <th class="px-5 py-3 font-semibold">Status</th>
-                        <th class="px-5 py-3 font-semibold">Created by</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-line">
-                    @forelse ($restaurants as $restaurant)
-                        <tr>
-                            <td class="px-5 py-3">
-                                <div class="flex items-center gap-2">
-                                    <x-checkbox name="restaurants[]" :value="$restaurant->id" :label="'Select '.$restaurant->name" hide-label :checked="false" />
-                                    <x-icon-button icon="pencil" :label="'Edit '.$restaurant->name" :href="route('admin.restaurants.edit', $restaurant)" />
-                                </div>
-                            </td>
-                            <td class="px-5 py-3">
-                                <div class="flex items-center gap-3">
-                                    <x-restaurant-logo :restaurant="$restaurant" />
-                                    <span class="font-medium">{{ $restaurant->name }}</span>
-                                </div>
-                            </td>
-                            <td class="px-5 py-3 text-muted">{{ $restaurant->city }}, {{ $restaurant->state }}</td>
-                            <td class="px-5 py-3"><x-restaurant-status :restaurant="$restaurant" /></td>
-                            <td class="px-5 py-3">{{ $restaurant->createdBy->full_name }}</td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="5" class="px-5 py-10 text-center text-muted">No restaurants match your search.</td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </x-card>
     </form>
+
+    <livewire:admin.restaurants-grid />
 </x-app-layout>
