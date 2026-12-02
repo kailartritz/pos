@@ -4,6 +4,7 @@ use App\Livewire\Admin\RestaurantsGrid;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
 uses(RefreshDatabase::class);
@@ -68,47 +69,107 @@ test('filter values the filter does not offer are ignored', function () {
         ->assertViewHas('hasActiveFilters', false);
 });
 
-test('sorting by a column flips direction when chosen again', function () {
-    Restaurant::factory()->create(['name' => 'Bravo']);
-    Restaurant::factory()->approved()->create(['name' => 'Alpha']);
-    Restaurant::factory()->create(['name' => 'Charlie']);
-
+test('clicking a column moves it to the front of the sort order, flipping it only if already sorted', function () {
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
+        ->call('sortBy', 'location')
+        ->assertSet('sort', 'location,status,name')
         ->call('sortBy', 'name')
-        ->assertSet('sort', 'name')
-        ->assertSet('direction', 'asc')
-        ->assertSeeInOrder(['Alpha', 'Bravo', 'Charlie'])
-        ->call('sortBy', 'name')
-        ->assertSet('direction', 'desc')
+        ->assertSet('sort', '-name,location,status')
+        ->call('sortBy', 'location')
+        ->assertSet('sort', '-location,-name,status');
+});
+
+test('rows follow every column in the sort order', function () {
+    Restaurant::factory()->create(['name' => 'Bravo', 'city' => 'Austin']);
+    Restaurant::factory()->create(['name' => 'Alpha', 'city' => 'Boston']);
+    Restaurant::factory()->create(['name' => 'Charlie', 'city' => 'Austin']);
+
+    Livewire::withQueryParams(['sort' => 'location,-name'])
+        ->actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
         ->assertSeeInOrder(['Charlie', 'Bravo', 'Alpha']);
 });
 
-test('a sort that is not a sortable column is ignored', function (string $sort) {
+test('created by sorts by last name, then first name', function () {
+    $zoe = User::factory()->create(['first_name' => 'Zoe', 'last_name' => 'Adams']);
+    $amy = User::factory()->create(['first_name' => 'Amy', 'last_name' => 'Baker']);
+    $bob = User::factory()->create(['first_name' => 'Bob', 'last_name' => 'Adams']);
+    Restaurant::factory()->create(['created_by_id' => $amy->id, 'name' => 'Amy Place']);
+    Restaurant::factory()->create(['created_by_id' => $zoe->id, 'name' => 'Zoe Place']);
+    Restaurant::factory()->create(['created_by_id' => $bob->id, 'name' => 'Bob Place']);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->call('sortBy', 'created_by')
+        ->assertSeeInOrder(['Bob Place', 'Zoe Place', 'Amy Place'])
+        ->call('sortBy', 'created_by')
+        ->assertSeeInOrder(['Amy Place', 'Zoe Place', 'Bob Place']);
+});
+
+test('sort keys that are not sortable columns are ignored', function (string $sort) {
     Restaurant::factory()->approved()->create(['name' => 'Alpha Approved']);
     Restaurant::factory()->create(['name' => 'Zulu Pending']);
 
-    Livewire::withQueryParams(['sort' => $sort, 'direction' => 'desc; drop table restaurants'])
+    Livewire::withQueryParams(['sort' => $sort])
         ->actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
         ->assertOk()
         ->assertSeeInOrder(['Zulu Pending', 'Alpha Approved']);
 })->with([
-    'a column with no sort' => 'created_by',
+    'not a column' => 'state',
     'an unknown column' => 'password',
     'sql' => 'name; drop table restaurants',
 ]);
 
-test('the grid shows 25 restaurants per page', function () {
+test('the grid shows 25 restaurants per page, with a drop-down of every page', function () {
     Restaurant::factory()->count(26)->sequence(fn ($sequence) => ['name' => sprintf('Place %02d', $sequence->index + 1)])->create();
 
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
-        ->assertSee(['Place 25', 'Showing 1–25 of 26', 'Page 1 of 2'])
+        ->assertSee(['Place 25', '1–25 of 26'])
+        ->assertSeeHtml('<option value="2" >Page 2</option>')
         ->assertDontSee('Place 26')
-        ->call('nextPage')
-        ->assertSee('Place 26')
+        ->call('gotoPage', '2')
+        ->assertSee(['Place 26', '26–26 of 26'])
         ->assertDontSee('Place 25');
+});
+
+test('a typed page size changes how many restaurants show and starts again at page 1', function () {
+    Restaurant::factory()->count(10)->sequence(fn ($sequence) => ['name' => sprintf('Place %02d', $sequence->index + 1)])->create();
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('perPage', '4')
+        ->call('gotoPage', '2')
+        ->assertSee(['Place 05', 'Place 08', '5–8 of 10'])
+        ->assertDontSee('Place 09')
+        ->set('perPage', '8')
+        ->assertSet('perPage', '8')
+        ->assertSee(['Place 01', 'Place 08', '1–8 of 10'])
+        ->assertDontSee('Place 09');
+});
+
+test('a typed page size is kept between 1 and 100', function (string $typed, string $used) {
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('perPage', $typed)
+        ->assertSet('perPage', $used);
+})->with([
+    'too many' => ['500', '100'],
+    'zero' => ['0', '1'],
+    'negative' => ['-5', '1'],
+    'blank' => ['', '25'],
+    'not a number' => ['ten', '25'],
+]);
+
+test('a page size in the url is applied when the page opens', function () {
+    Restaurant::factory()->count(3)->create();
+
+    Livewire::withQueryParams(['per_page' => '2'])
+        ->actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertSee('1–2 of 3');
 });
 
 test('the grid warns how many restaurants are waiting for approval', function () {
@@ -139,12 +200,96 @@ test('restaurant and owner names are escaped', function () {
         ->assertDontSeeHtml('<b>Owner</b>');
 });
 
-test('each row has a checkbox for the approval form and a link to edit the restaurant', function () {
-    $restaurant = Restaurant::factory()->create();
+test('each row has a checkbox and a link to edit the restaurant', function () {
+    $restaurant = Restaurant::factory()->create(['name' => 'Harbor House']);
 
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
         ->assertSeeHtml('value="'.$restaurant->id.'"')
-        ->assertSeeHtml('form="restaurant-approval-form"')
+        ->assertSee('Select Harbor House')
         ->assertSee(route('admin.restaurants.edit', $restaurant));
+});
+
+test('approve approves only the selected pending restaurants', function () {
+    $selected = Restaurant::factory()->create();
+    $notSelected = Restaurant::factory()->create();
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('selected', [$selected->id])
+        ->call('runAction', 'approve')
+        ->assertSee('1 restaurant approved.')
+        ->assertSet('selected', []);
+
+    expect($selected->refresh()->status)->toBe('A')
+        ->and($selected->approved_at)->not->toBeNull()
+        ->and($notSelected->refresh()->status)->toBe('P');
+});
+
+test('approving leaves already approved restaurants and their approval date alone', function () {
+    $pending = Restaurant::factory()->create();
+    $alreadyApproved = Restaurant::factory()->approved()->create(['approved_at' => now()->subYear()]);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('selected', [$pending->id, $alreadyApproved->id])
+        ->call('runAction', 'approve')
+        ->assertSee('1 restaurant approved.');
+
+    expect($pending->refresh()->status)->toBe('A')
+        ->and($alreadyApproved->refresh()->approved_at->isSameYear(now()->subYear()))->toBeTrue();
+});
+
+test('approve and delete need a selection', function (string $action) {
+    $restaurant = Restaurant::factory()->create();
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->call('runAction', $action)
+        ->assertSee('Select at least one row first.')
+        ->assertSet('openAction', null);
+
+    expect($restaurant->refresh()->status)->toBe('P');
+})->with(['approve', 'delete']);
+
+test('delete asks for confirmation, then erases the selected restaurants and their logos', function () {
+    Storage::fake('public');
+    Storage::disk('public')->put('restaurants/logos/erased.png', 'logo');
+    $pending = Restaurant::factory()->create(['logo_path' => 'restaurants/logos/erased.png']);
+    $approved = Restaurant::factory()->approved()->create();
+    $kept = Restaurant::factory()->create();
+
+    $grid = Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('selected', [$pending->id, $approved->id])
+        ->call('runAction', 'delete')
+        ->assertSet('openAction', 'delete')
+        ->assertSee('Deleting permanently erases 2 restaurants and their logos.');
+
+    $this->assertModelExists($pending);
+
+    $grid->call('confirmAction')
+        ->assertSee('2 restaurants deleted.')
+        ->assertSet('openAction', null);
+
+    $this->assertModelMissing($pending);
+    $this->assertModelMissing($approved);
+    $this->assertModelExists($kept);
+    Storage::disk('public')->assertMissing('restaurants/logos/erased.png');
+});
+
+test('checked keys outside the filtered grid are ignored', function () {
+    $pending = Restaurant::factory()->create();
+    $approved = Restaurant::factory()->approved()->create();
+
+    Livewire::withQueryParams(['filter' => ['status' => 'P']])
+        ->actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('selected', [$pending->id, $approved->id, 'not-a-key'])
+        ->call('runAction', 'delete')
+        ->assertSee('Deleting permanently erases 1 restaurant and its logo.')
+        ->call('confirmAction');
+
+    $this->assertModelMissing($pending);
+    $this->assertModelExists($approved);
 });

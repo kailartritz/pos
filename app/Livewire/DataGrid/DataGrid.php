@@ -6,22 +6,27 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
 /**
- * Base for every data grid: a filtered, sortable, paginated list of rows.
+ * Base for every data grid: a filtered, sortable, paginated list of rows, with actions.
  *
  * A grid extends this class and describes itself; the shared view (livewire/data-grid) draws it.
- * - query(): the rows, as an Eloquent or plain query builder.
+ * - query(): the rows, as an Eloquent or plain query builder. It must contain only rows the
+ *   current user may see, because actions run on whatever this query (plus filters) returns.
  * - columns(): what each row shows (see Column).
  * - filters(): optional filters, shown in a search popup (see Filter).
+ * - actions(): optional row, bulk and link actions (see Action).
  * - authorizeAccess(): who may use the grid. It runs on every request, because
  *   Livewire updates do not pass through the page route's middleware.
  *
  * Filters, sorting and the page number are kept in the URL, so a filtered grid can be linked to.
- * Rows are loaded fresh on each render and never stored on the component.
+ * Rows are loaded fresh on each render and never stored on the component. Checked rows are kept
+ * as their keys and are matched against the grid's query again when an action runs.
  */
 abstract class DataGrid extends Component
 {
@@ -42,13 +47,54 @@ abstract class DataGrid extends Component
      */
     public array $filterInputs = [];
 
+    /**
+     * The sort order, most important first, as column keys separated by commas; a leading "-" means
+     * descending. E.g. "-status,name". Empty means defaultSort(). Kept in the URL as ?sort=...
+     */
     #[Url(except: '')]
     public string $sort = '';
 
-    #[Url(except: 'asc')]
-    public string $direction = 'asc';
+    /**
+     * Keys of the checked rows.
+     *
+     * @var list<string>
+     */
+    public array $selected = [];
 
-    protected int $perPage = 25;
+    /**
+     * Values typed into the open action popup, keyed by field key.
+     *
+     * @var array<string, mixed>
+     */
+    public array $actionInputs = [];
+
+    /**
+     * The action whose popup is open, and the row it was opened from (row actions only).
+     */
+    #[Locked]
+    public ?string $openAction = null;
+
+    #[Locked]
+    public ?string $openActionRow = null;
+
+    #[Locked]
+    public int $openActionRowCount = 0;
+
+    /**
+     * The message from the last action that ran.
+     *
+     * @var array{tone: 'success'|'danger', text: string}|null
+     */
+    #[Locked]
+    public ?array $actionResult = null;
+
+    /**
+     * Rows per page, typed by the user (1 to MaxPerPage). Kept in the URL as ?per_page=...
+     */
+    #[Url(as: 'per_page', except: '25')]
+    public string $perPage = '25';
+
+    public const int MaxPerPage = 100;
 
     abstract protected function query(): EloquentBuilder|QueryBuilder;
 
@@ -71,6 +117,14 @@ abstract class DataGrid extends Component
     }
 
     /**
+     * @return list<Action>
+     */
+    protected function actions(): array
+    {
+        return [];
+    }
+
+    /**
      * Messages shown above the grid.
      *
      * @return list<array{tone: 'success'|'warning'|'danger', text: string}>
@@ -86,9 +140,13 @@ abstract class DataGrid extends Component
     }
 
     /**
-     * The order used until someone sorts by a column.
+     * The order used until someone clicks a column, in the same form as $sort, e.g. "-status,name".
+     * Only sortable columns can be used.
      */
-    protected function applyDefaultSort(EloquentBuilder|QueryBuilder $query): void {}
+    protected function defaultSort(): string
+    {
+        return '';
+    }
 
     /**
      * Runs once on the current page's rows, e.g. to load extra data for all of them in one query.
@@ -98,11 +156,27 @@ abstract class DataGrid extends Component
     protected function rowsLoaded(Collection $rows): void {}
 
     /**
-     * Identifies a row for Livewire (wire:key).
+     * The database column that identifies a row. Actions find rows by it.
+     */
+    protected function keyColumn(): string
+    {
+        return 'id';
+    }
+
+    /**
+     * Identifies a row for Livewire (wire:key) and for checking it.
      */
     protected function rowKey(mixed $row): string
     {
-        return (string) data_get($row, 'id');
+        return (string) data_get($row, Str::afterLast($this->keyColumn(), '.'));
+    }
+
+    /**
+     * Names a row for screen readers, e.g. "Select Harbor House" or "Edit Harbor House".
+     */
+    protected function rowLabel(mixed $row): string
+    {
+        return 'row '.$this->rowKey($row);
     }
 
     public function boot(): void
@@ -119,6 +193,7 @@ abstract class DataGrid extends Component
     {
         $this->filterValues = $this->activeFilterValues($this->filterInputs);
         $this->filterInputs = $this->filterValues;
+        $this->selected = [];
         $this->resetPage();
     }
 
@@ -126,11 +201,23 @@ abstract class DataGrid extends Component
     {
         $this->filterValues = [];
         $this->filterInputs = [];
+        $this->selected = [];
         $this->resetPage();
     }
 
     /**
-     * Sort by a column; choosing the same column again flips the direction.
+     * A new page size is kept between 1 and MaxPerPage, and starts again at page 1.
+     */
+    public function updatedPerPage(): void
+    {
+        $this->perPage = (string) $this->rowsPerPage();
+        $this->resetPage();
+    }
+
+    /**
+     * Make a column the first sort, like the Class of X tables: a column already in the order flips
+     * its direction and moves to the front; a new one is added at the front, ascending. The other
+     * columns keep their order and direction behind it.
      */
     public function sortBy(string $key): void
     {
@@ -138,12 +225,136 @@ abstract class DataGrid extends Component
             return;
         }
 
-        $this->direction = $this->sort === $key && $this->direction === 'asc' ? 'desc' : 'asc';
-        $this->sort = $key;
+        $sorts = $this->currentSorts();
+        $direction = ($sorts[$key] ?? null) === 'asc' ? 'desc' : 'asc';
+        unset($sorts[$key]);
+
+        $this->sort = $this->sortString([$key => $direction] + $sorts);
         $this->resetPage();
     }
 
+    /**
+     * Run a row action (with the row's key) or a bulk action (on the checked rows).
+     * An action with a confirmation or fields opens its popup instead; confirmAction() then runs it.
+     */
+    public function runAction(string $key, ?string $rowKey = null): void
+    {
+        $action = $this->allowedAction($key);
+        $rowKey = $action->scope === Action::ScopeRow ? $rowKey : null;
+
+        abort_if($action->scope === Action::ScopeRow && $rowKey === null, 404);
+
+        $this->actionResult = null;
+        $rows = $this->rowsForAction($action, $rowKey);
+
+        if ($rows->isEmpty()) {
+            $this->actionResult = ['tone' => 'danger', 'text' => $this->noRowsMessage($action)];
+
+            return;
+        }
+
+        if (! $action->needsPopup()) {
+            $this->finishAction($action, $rows, []);
+
+            return;
+        }
+
+        $this->openAction = $action->key;
+        $this->openActionRow = $rowKey;
+        $this->openActionRowCount = $rows->count();
+        $this->actionInputs = collect($action->popupFields())
+            ->mapWithKeys(fn (ActionField $field): array => [$field->key => $field->defaultValue()])
+            ->all();
+        $this->resetValidation();
+        $this->js("document.getElementById('{$this->actionModalId()}')?.showModal()");
+    }
+
+    /**
+     * Run the action whose popup is open, after validating its fields.
+     */
+    public function confirmAction(): void
+    {
+        abort_if($this->openAction === null, 404);
+
+        $action = $this->allowedAction($this->openAction);
+        $rules = collect($action->popupFields())
+            ->mapWithKeys(fn (ActionField $field): array => ['actionInputs.'.$field->key => $field->validationRules()])
+            ->all();
+        $input = $rules === [] ? [] : ($this->validate($rules)['actionInputs'] ?? []);
+
+        $rows = $this->rowsForAction($action, $this->openActionRow);
+
+        if ($rows->isEmpty()) {
+            $this->actionResult = ['tone' => 'danger', 'text' => $this->noRowsMessage($action)];
+            $this->closeAction();
+
+            return;
+        }
+
+        $this->finishAction($action, $rows, $input);
+        $this->closeAction();
+    }
+
+    public function closeAction(): void
+    {
+        $this->openAction = null;
+        $this->openActionRow = null;
+        $this->openActionRowCount = 0;
+        $this->actionInputs = [];
+        $this->resetValidation();
+        $this->js("document.getElementById('{$this->actionModalId()}')?.close()");
+    }
+
     public function render(): View
+    {
+        $query = $this->filteredQuery();
+        $sorts = $this->currentSorts();
+
+        foreach ($sorts as $key => $direction) {
+            $this->sortableColumn($key)?->applySort($query, $direction);
+        }
+
+        $rows = $query->paginate($this->rowsPerPage());
+        $this->rowsLoaded($rows->getCollection());
+
+        $actions = collect($this->actions())->filter(fn (Action $action): bool => $action->isAllowed());
+        $popupAction = $this->openAction !== null ? $actions->firstWhere('key', $this->openAction) : null;
+
+        return view('livewire.data-grid', [
+            'rows' => $rows,
+            'columns' => $this->columns(),
+            'filters' => $this->filters(),
+            'notices' => $this->notices(),
+            'emptyText' => $this->emptyText(),
+            'hasActiveFilters' => $this->activeFilterValues($this->filterValues) !== [],
+            'sorts' => $sorts,
+            'sortPositions' => array_flip(array_keys($sorts)),
+            'maxPerPage' => self::MaxPerPage,
+            'rowKey' => fn (mixed $row): string => $this->rowKey($row),
+            'rowLabel' => fn (mixed $row): string => $this->rowLabel($row),
+            'rowActions' => $actions->filter(fn (Action $action): bool => $action->scope !== Action::ScopeBulk)->values(),
+            'bulkActions' => $actions->filter(fn (Action $action): bool => $action->scope === Action::ScopeBulk)->values(),
+            'popupAction' => $popupAction,
+            'actionModalId' => $this->actionModalId(),
+        ]);
+    }
+
+    /**
+     * The typed page size, kept between 1 and MaxPerPage. A blank or non-number entry means 25.
+     */
+    private function rowsPerPage(): int
+    {
+        if (! is_numeric($this->perPage)) {
+            return 25;
+        }
+
+        return max(1, min(self::MaxPerPage, (int) $this->perPage));
+    }
+
+    /**
+     * The grid's query with the current filters applied, before sorting and paging.
+     */
+    private function filteredQuery(): EloquentBuilder|QueryBuilder
     {
         $query = $this->query();
         $filterValues = $this->activeFilterValues($this->filterValues);
@@ -154,27 +365,75 @@ abstract class DataGrid extends Component
             }
         }
 
-        $sortColumn = $this->sortableColumn($this->sort);
+        return $query;
+    }
 
-        if ($sortColumn !== null) {
-            $query->orderBy($sortColumn->sortColumn(), $this->direction === 'desc' ? 'desc' : 'asc');
-        } else {
-            $this->applyDefaultSort($query);
+    /**
+     * The rows an action runs on, always looked up through the grid's own query: the one row for a
+     * row action (if the action is offered on it), otherwise the checked rows.
+     *
+     * @return Collection<int, mixed>
+     */
+    private function rowsForAction(Action $action, ?string $rowKey): Collection
+    {
+        $query = $this->filteredQuery();
+
+        if ($action->scope === Action::ScopeRow) {
+            return $query->where($this->keyColumn(), $rowKey)->get()
+                ->filter(fn (mixed $row): bool => $action->isVisibleFor($row))
+                ->values();
         }
 
-        $rows = $query->paginate($this->perPage);
-        $this->rowsLoaded($rows->getCollection());
+        $keys = collect($this->selected)
+            ->filter(fn (mixed $key): bool => is_string($key) || is_int($key))
+            ->map(fn (string|int $key): string => (string) $key)
+            ->unique()
+            ->values()
+            ->all();
 
-        return view('livewire.data-grid', [
-            'rows' => $rows,
-            'columns' => $this->columns(),
-            'filters' => $this->filters(),
-            'notices' => $this->notices(),
-            'emptyText' => $this->emptyText(),
-            'hasActiveFilters' => $filterValues !== [],
-            'activeSort' => $sortColumn?->key,
-            'rowKey' => fn (mixed $row): string => $this->rowKey($row),
-        ]);
+        return $keys === [] ? collect() : $query->whereIn($this->keyColumn(), $keys)->get();
+    }
+
+    /**
+     * @param  Collection<int, mixed>  $rows
+     * @param  array<string, mixed>  $input
+     */
+    private function finishAction(Action $action, Collection $rows, array $input): void
+    {
+        $message = $action->run($rows, $input);
+
+        $this->actionResult = $message !== null ? ['tone' => 'success', 'text' => $message] : null;
+
+        if ($action->scope === Action::ScopeBulk) {
+            $this->selected = [];
+        }
+    }
+
+    private function noRowsMessage(Action $action): string
+    {
+        return $action->scope === Action::ScopeBulk
+            ? 'Select at least one row first.'
+            : 'That row is no longer available.';
+    }
+
+    /**
+     * The action with this key, refused when it doesn't exist, isn't runnable, or isn't allowed.
+     */
+    private function allowedAction(string $key): Action
+    {
+        $action = collect($this->actions())->first(
+            fn (Action $action): bool => $action->key === $key && $action->scope !== Action::ScopeLink,
+        );
+
+        abort_if($action === null, 404);
+        abort_unless($action->isAllowed(), 403);
+
+        return $action;
+    }
+
+    private function actionModalId(): string
+    {
+        return $this->getId().'-action';
     }
 
     /**
@@ -196,6 +455,48 @@ abstract class DataGrid extends Component
         }
 
         return $active;
+    }
+
+    /**
+     * The sort order in effect: $sort, or defaultSort() until someone clicks a column (or when $sort
+     * has no usable keys). Unknown or unsortable keys are dropped, and each column counts once.
+     *
+     * @return array<string, 'asc'|'desc'> column key => direction, most important first
+     */
+    private function currentSorts(): array
+    {
+        $sorts = $this->parseSorts($this->sort);
+
+        return $sorts !== [] ? $sorts : $this->parseSorts($this->defaultSort());
+    }
+
+    /**
+     * @return array<string, 'asc'|'desc'>
+     */
+    private function parseSorts(string $sort): array
+    {
+        $sorts = [];
+
+        foreach (explode(',', $sort) as $part) {
+            $part = trim($part);
+            $key = ltrim($part, '-');
+
+            if ($key !== '' && ! array_key_exists($key, $sorts) && $this->sortableColumn($key) !== null) {
+                $sorts[$key] = str_starts_with($part, '-') ? 'desc' : 'asc';
+            }
+        }
+
+        return $sorts;
+    }
+
+    /**
+     * @param  array<string, 'asc'|'desc'>  $sorts
+     */
+    private function sortString(array $sorts): string
+    {
+        return collect($sorts)
+            ->map(fn (string $direction, string $key): string => ($direction === 'desc' ? '-' : '').$key)
+            ->implode(',');
     }
 
     private function sortableColumn(string $key): ?Column

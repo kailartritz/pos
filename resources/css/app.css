@@ -92,34 +92,49 @@ html:has(dialog[open]) {
         gap: 0.75rem;
     }
 
-    .data-grid-summary {
-        font-size: 0.875rem;
-        color: var(--muted);
-    }
-
-    .data-grid-toolbar-actions,
-    .data-grid-search-actions {
+    .data-grid-paging {
         display: flex;
         align-items: center;
         gap: 0.75rem;
     }
 
-    .data-grid-search {
+    .data-grid-per-page {
+        width: 4.5rem;
+    }
+
+    .data-grid-summary {
+        font-size: 0.875rem;
+        color: var(--muted);
+        white-space: nowrap;
+    }
+
+    .data-grid-toolbar-actions,
+    .data-grid-form-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .data-grid-form {
         display: flex;
         flex-direction: column;
         gap: 1.25rem;
     }
 
-    .data-grid-search-range {
+    .data-grid-form-range {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
         gap: 1.25rem;
     }
 
-    .data-grid-search-actions {
+    .data-grid-form-actions {
         justify-content: center;
         border-top: 1px solid var(--line);
         padding-top: 1.25rem;
+    }
+
+    .data-grid-confirm {
+        font-size: 0.875rem;
     }
 
     .data-grid-frame {
@@ -164,7 +179,7 @@ html:has(dialog[open]) {
     }
 
     .data-grid-sort:hover,
-    .data-grid-table th[aria-sort] {
+    .data-grid-table th.data-grid-sorted {
         color: var(--ink);
     }
 
@@ -178,6 +193,17 @@ html:has(dialog[open]) {
         color: var(--muted);
     }
 
+    .data-grid-action-column {
+        width: 1%;
+        white-space: nowrap;
+    }
+
+    .data-grid-row-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
     .data-grid-cell-row {
         display: flex;
         align-items: center;
@@ -186,17 +212,5 @@ html:has(dialog[open]) {
 
     .data-grid-cell-title {
         font-weight: 500;
-    }
-
-    .data-grid-pagination {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        gap: 1rem;
-    }
-
-    .data-grid-page {
-        font-size: 0.875rem;
-        color: var(--muted);
     }
 }

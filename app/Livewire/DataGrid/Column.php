@@ -3,6 +3,8 @@
 namespace App\Livewire\DataGrid;
 
 use Closure;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 
 /**
  * One column of a data grid.
@@ -14,7 +16,10 @@ use Closure;
  */
 class Column
 {
-    private ?string $sortColumn = null;
+    private bool $sortable = false;
+
+    /** @var string|list<string>|Closure|null */
+    private string|array|Closure|null $sortBy = null;
 
     private ?string $view = null;
 
@@ -31,11 +36,17 @@ class Column
     }
 
     /**
-     * Let people sort by this column. Pass the database column to sort on when it differs from the key.
+     * Let people sort by this column. By default it sorts on the database column named like the key. Pass:
+     * - a column name: sortable('city')
+     * - several columns, sorted in that order and the same direction: sortable(['last_name', 'first_name'])
+     * - a closure for anything else (joins, subqueries): sortable(fn ($query, string $direction) => ...)
+     *
+     * @param  string|list<string>|Closure(mixed, 'asc'|'desc'): void|null  $by
      */
-    public function sortable(?string $sortColumn = null): self
+    public function sortable(string|array|Closure|null $by = null): self
     {
-        $this->sortColumn = $sortColumn ?? $this->key;
+        $this->sortable = true;
+        $this->sortBy = $by;
 
         return $this;
     }
@@ -64,12 +75,25 @@ class Column
 
     public function isSortable(): bool
     {
-        return $this->sortColumn !== null;
+        return $this->sortable;
     }
 
-    public function sortColumn(): ?string
+    /**
+     * Add this column's order to the query.
+     *
+     * @param  'asc'|'desc'  $direction
+     */
+    public function applySort(EloquentBuilder|QueryBuilder $query, string $direction): void
     {
-        return $this->sortColumn;
+        if ($this->sortBy instanceof Closure) {
+            ($this->sortBy)($query, $direction);
+
+            return;
+        }
+
+        foreach ((array) ($this->sortBy ?? $this->key) as $sortColumn) {
+            $query->orderBy($sortColumn, $direction);
+        }
     }
 
     public function cellView(): ?string

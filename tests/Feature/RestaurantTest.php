@@ -246,10 +246,10 @@ test('the admin page shows clear filters beside search only while a search is ac
     $unfiltered = $this->actingAs($admin)->get(route('admin.restaurants.index'));
     $filtered = $this->actingAs($admin)->get(route('admin.restaurants.index', ['filter' => ['city' => 'Austin']]));
 
-    // The search popup always has its own "Clear filters"; the grid adds a second one only while filtering.
+    // The search popup always has its own "Clear filter"; the grid adds a second one only while filtering.
     $unfiltered->assertOk()->assertSee('-search">Search</button>', false);
-    expect(substr_count($unfiltered->getContent(), 'Clear filters'))->toBe(1)
-        ->and(substr_count($filtered->getContent(), 'Clear filters'))->toBe(2);
+    expect(substr_count($unfiltered->getContent(), 'Clear filter'))->toBe(1)
+        ->and(substr_count($filtered->getContent(), 'Clear filter'))->toBe(2);
 });
 
 test('the admin page links back to the home page', function () {
@@ -359,108 +359,4 @@ test('a normal user cannot edit restaurants through the admin pages', function (
         ->assertForbidden();
 
     expect($restaurant->refresh()->name)->toBe('Harbor House');
-});
-
-test('a system admin can approve only the selected pending restaurants', function () {
-    $admin = User::factory()->create(['system_admin' => true]);
-    $selected = Restaurant::factory()->create();
-    $notSelected = Restaurant::factory()->create();
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), [
-            'decision' => 'approve',
-            'scope' => 'selected',
-            'restaurants' => [$selected->id],
-        ])
-        ->assertRedirect()
-        ->assertSessionHas('status', '1 restaurant approved.');
-
-    expect($selected->refresh()->status)->toBe('A')
-        ->and($selected->approved_at)->not->toBeNull()
-        ->and($notSelected->refresh()->status)->toBe('P');
-});
-
-test('approve all approves every pending restaurant, including ones not selected', function () {
-    $admin = User::factory()->create(['system_admin' => true]);
-    Restaurant::factory()->count(3)->create();
-    $alreadyApproved = Restaurant::factory()->approved()->create(['approved_at' => now()->subYear()]);
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'approve', 'scope' => 'all_pending'])
-        ->assertSessionHas('status', '3 restaurants approved.');
-
-    expect(Restaurant::query()->where('status', 'P')->count())->toBe(0)
-        ->and($alreadyApproved->refresh()->approved_at->isSameYear(now()->subYear()))->toBeTrue();
-});
-
-test('approving selected restaurants requires a selection', function () {
-    $admin = User::factory()->create(['system_admin' => true]);
-    $restaurant = Restaurant::factory()->create();
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'approve', 'scope' => 'selected'])
-        ->assertSessionHasErrors(['restaurants' => 'Select at least one restaurant.']);
-
-    expect($restaurant->refresh()->status)->toBe('P');
-});
-
-test('disapproving erases the selected restaurants and their logos', function () {
-    Storage::fake('public');
-    Storage::disk('public')->put('restaurants/logos/erased.png', 'logo');
-    $admin = User::factory()->create(['system_admin' => true]);
-    $pending = Restaurant::factory()->create(['logo_path' => 'restaurants/logos/erased.png']);
-    $approved = Restaurant::factory()->approved()->create();
-    $kept = Restaurant::factory()->create();
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'disapprove', 'scope' => 'selected', 'restaurants' => [$pending->id, $approved->id]])
-        ->assertRedirect()
-        ->assertSessionHas('status', '2 restaurants disapproved and erased.');
-
-    $this->assertModelMissing($pending);
-    $this->assertModelMissing($approved);
-    $this->assertModelExists($kept);
-    Storage::disk('public')->assertMissing('restaurants/logos/erased.png');
-});
-
-test('disapproving requires a selection', function () {
-    $admin = User::factory()->create(['system_admin' => true]);
-    Restaurant::factory()->create();
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'disapprove', 'scope' => 'selected'])
-        ->assertSessionHasErrors(['restaurants' => 'Select at least one restaurant.']);
-
-    expect(Restaurant::query()->count())->toBe(1);
-});
-
-test('disapprove all erases every pending restaurant but keeps approved ones', function () {
-    Storage::fake('public');
-    Storage::disk('public')->put('restaurants/logos/pending.png', 'logo');
-    $admin = User::factory()->create(['system_admin' => true]);
-    Restaurant::factory()->create(['logo_path' => 'restaurants/logos/pending.png']);
-    Restaurant::factory()->create();
-    $approved = Restaurant::factory()->approved()->create();
-
-    $this->actingAs($admin)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'disapprove', 'scope' => 'all_pending'])
-        ->assertSessionHas('status', '2 restaurants disapproved and erased.');
-
-    expect(Restaurant::query()->pluck('id')->all())->toBe([$approved->id]);
-    Storage::disk('public')->assertMissing('restaurants/logos/pending.png');
-});
-
-test('a normal user cannot approve or disapprove restaurants', function () {
-    $owner = User::factory()->create();
-    $restaurant = Restaurant::factory()->create(['created_by_id' => $owner->id]);
-
-    $this->actingAs($owner)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'approve', 'scope' => 'all_pending'])
-        ->assertForbidden();
-
-    $this->actingAs($owner)
-        ->post(route('admin.restaurants.approval'), ['decision' => 'disapprove', 'scope' => 'selected', 'restaurants' => [$restaurant->id]])
-        ->assertForbidden();
-
-    expect($restaurant->refresh()->status)->toBe('P');
 });

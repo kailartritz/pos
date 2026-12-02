@@ -42,37 +42,3 @@ document.addEventListener('keydown', (event) => {
         closeDropdowns();
     }
 });
-
-/**
- * Checkbox selections.
- * - data-selected-count="field[]" shows how many checkboxes named "field[]" are checked.
- * - data-requires-selection="field[]" is disabled while none of them are checked.
- * A disabled checkbox or radio is also unchecked.
- */
-const checkedCount = (name) => document.querySelectorAll(`input[name="${name}"]:checked`).length;
-
-const refreshSelections = () => {
-    document.querySelectorAll('[data-selected-count]').forEach((element) => {
-        element.textContent = checkedCount(element.dataset.selectedCount);
-    });
-
-    document.querySelectorAll('[data-requires-selection]').forEach((element) => {
-        element.disabled = checkedCount(element.dataset.requiresSelection) === 0;
-
-        if (element.disabled && 'checked' in element) {
-            element.checked = false;
-        }
-    });
-};
-
-document.addEventListener('change', refreshSelections);
-refreshSelections();
-
-// A Livewire re-render (e.g. a data grid changing page) can add or remove checkboxes.
-const watchLivewireRenders = () => window.Livewire.hook('morphed', refreshSelections);
-
-if (window.Livewire) {
-    watchLivewireRenders();
-} else {
-    document.addEventListener('livewire:init', watchLivewireRenders);
-}
