@@ -12,6 +12,7 @@
     $searchModalId = $gridId.'-search';
     $hasBulkActions = $bulkActions->isNotEmpty();
     $hasActionColumn = $hasBulkActions || $rowActions->isNotEmpty();
+    $hasHideableColumns = collect($allColumns)->contains(fn ($column) => $column->isHideable());
     $pageKeys = $rows->getCollection()->map(fn ($row) => $rowKey($row))->values()->all();
 @endphp
 
@@ -25,14 +26,18 @@
     @endif
 
     <div class="data-grid-toolbar">
-        {{-- Search and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows. Both rows sit on the right. --}}
-        @if ($filters !== [] || $hasBulkActions)
+        {{-- Search, Columns and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows. Both rows sit on the right. --}}
+        @if ($filters !== [] || $hasHideableColumns || $hasBulkActions)
             <div class="data-grid-toolbar-actions">
                 @if ($filters !== [])
                     @if ($hasActiveFilters)
                         <x-button size="sm" type="button" wire:click="clearFilters">Clear filter</x-button>
                     @endif
                     <x-button size="sm" type="button" :data-modal-open="$searchModalId">Search</x-button>
+                @endif
+
+                @if ($hasHideableColumns)
+                    <x-button size="sm" type="button" :data-modal-open="$columnsModalId">Columns</x-button>
                 @endif
 
                 @foreach ($bulkActions as $action)
@@ -115,6 +120,33 @@
                     <x-button data-modal-close>Search</x-button>
                 </div>
             </form>
+        </x-modal>
+    @endif
+
+    {{-- Each checkbox shows or hides a column and saves that for the user. wire:ignore.self keeps the popup open while Livewire updates it. --}}
+    @if ($hasHideableColumns)
+        <x-modal :id="$columnsModalId" title="Columns" wire:ignore.self>
+            <div class="data-grid-form">
+                <div class="data-grid-column-list">
+                    @foreach ($allColumns as $column)
+                        @php $isShown = ! in_array($column->key, $hiddenColumns, true); @endphp
+
+                        <x-checkbox
+                            :name="$gridId.'-column-'.$column->key"
+                            :label="$column->label"
+                            :checked="$isShown"
+                            :disabled="! $column->isHideable()"
+                            wire:key="column-{{ $column->key }}-{{ $isShown ? 'shown' : 'hidden' }}"
+                            wire:click="toggleColumn({{ Js::from($column->key) }})"
+                        />
+                    @endforeach
+                </div>
+
+                <div class="data-grid-form-actions">
+                    <x-button type="button" wire:click="showAllColumns">Show all</x-button>
+                    <x-button type="button" data-modal-close>Done</x-button>
+                </div>
+            </div>
         </x-modal>
     @endif
 

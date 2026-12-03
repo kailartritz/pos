@@ -31,7 +31,7 @@ class RestaurantsGrid extends DataGrid
     protected function columns(): array
     {
         return [
-            Column::make('name', 'Restaurant')->sortable()->view('admin.restaurants.cells.name'),
+            Column::make('name', 'Restaurant')->sortable()->hideable(false)->view('admin.restaurants.cells.name'),
             Column::make('location', 'Location')
                 ->sortable('city')
                 ->text(fn (Restaurant $restaurant): string => $restaurant->city.', '.$restaurant->state),

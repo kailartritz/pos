@@ -189,6 +189,13 @@ test('unknown actions and confirming with no popup open are refused', function (
         ->assertNotFound();
 });
 
+test('the last visible column cannot be hidden', function () {
+    Livewire::actingAs(User::factory()->create())
+        ->test(UsersByJoinDateGrid::class)
+        ->call('toggleColumn', 'first_name')
+        ->assertSet('hiddenColumns', []);
+});
+
 test('a grid can list rows from a plain query builder', function () {
     User::factory()->create(['first_name' => 'Bea']);
     User::factory()->create(['first_name' => 'Abe']);

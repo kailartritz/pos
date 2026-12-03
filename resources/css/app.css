@@ -140,6 +140,12 @@ html:has(dialog[open]) {
         padding-top: 1.25rem;
     }
 
+    .data-grid-column-list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
     .data-grid-confirm {
         font-size: 0.875rem;
     }

@@ -25,6 +25,8 @@ class Column
 
     private ?Closure $text = null;
 
+    private bool $hideable = true;
+
     private function __construct(
         public readonly string $key,
         public readonly string $label,
@@ -71,6 +73,22 @@ class Column
         $this->text = $text;
 
         return $this;
+    }
+
+    /**
+     * Whether people may hide this column from the grid's Columns popup. Every column may, unless this is false
+     * (e.g. the column that names the row).
+     */
+    public function hideable(bool $hideable = true): self
+    {
+        $this->hideable = $hideable;
+
+        return $this;
+    }
+
+    public function isHideable(): bool
+    {
+        return $this->hideable;
     }
 
     public function isSortable(): bool

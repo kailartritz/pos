@@ -2,6 +2,8 @@
 
 namespace App\Livewire\DataGrid;
 
+use App\Models\GridPreference;
+use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -25,6 +27,7 @@ use Livewire\WithPagination;
  *   Livewire updates do not pass through the page route's middleware.
  *
  * Filters, sorting and the page number are kept in the URL, so a filtered grid can be linked to.
+ * Hidden columns are saved per user (GridPreference).
  * Rows are loaded fresh on each render and never stored on the component. Checked rows are kept
  * as their keys and are matched against the grid's query again when an action runs.
  */
@@ -95,6 +98,14 @@ abstract class DataGrid extends Component
     public string $perPage = '25';
 
     public const int MaxPerPage = 100;
+
+    /**
+     * Keys of the columns the user hid. Saved per user and grid (GridPreference), so they stay hidden on every visit.
+     *
+     * @var list<string>
+     */
+    #[Locked]
+    public array $hiddenColumns = [];
 
     abstract protected function query(): EloquentBuilder|QueryBuilder;
 
@@ -187,6 +198,44 @@ abstract class DataGrid extends Component
     public function mount(): void
     {
         $this->filterInputs = $this->filterValues;
+        $this->hiddenColumns = $this->allowedHiddenColumns($this->savedPreference()?->hidden_columns ?? []);
+    }
+
+    /**
+     * Hide a column, or show it again, and remember that for this user. The last visible column can't be hidden.
+     */
+    public function toggleColumn(string $key): void
+    {
+        $column = collect($this->columns())->first(fn (Column $column): bool => $column->key === $key);
+
+        abort_if($column === null || ! $column->isHideable(), 404);
+
+        $hidden = $this->allowedHiddenColumns($this->hiddenColumns);
+
+        if (in_array($key, $hidden, true)) {
+            $hidden = array_values(array_diff($hidden, [$key]));
+        } elseif (count($this->columns()) - count($hidden) > 1) {
+            $hidden[] = $key;
+        }
+
+        $this->saveHiddenColumns($hidden);
+    }
+
+    /**
+     * Show every column again.
+     */
+    public function showAllColumns(): void
+    {
+        $this->saveHiddenColumns([]);
+    }
+
+    /**
+     * The name a user's saved settings for this grid are stored under. Defaults to the Livewire name,
+     * e.g. "admin.restaurants-grid".
+     */
+    protected function preferenceName(): string
+    {
+        return $this->getName();
     }
 
     public function applyFilters(): void
@@ -319,10 +368,14 @@ abstract class DataGrid extends Component
 
         $actions = collect($this->actions())->filter(fn (Action $action): bool => $action->isAllowed());
         $popupAction = $this->openAction !== null ? $actions->firstWhere('key', $this->openAction) : null;
+        $hiddenColumns = $this->allowedHiddenColumns($this->hiddenColumns);
 
         return view('livewire.data-grid', [
             'rows' => $rows,
-            'columns' => $this->columns(),
+            'columns' => collect($this->columns())->reject(fn (Column $column): bool => in_array($column->key, $hiddenColumns, true))->values()->all(),
+            'allColumns' => $this->columns(),
+            'hiddenColumns' => $hiddenColumns,
+            'columnsModalId' => $this->getId().'-columns',
             'filters' => $this->filters(),
             'notices' => $this->notices(),
             'emptyText' => $this->emptyText(),
@@ -434,6 +487,42 @@ abstract class DataGrid extends Component
     private function actionModalId(): string
     {
         return $this->getId().'-action';
+    }
+
+    /**
+     * Only keys of columns that exist and may be hidden, each once.
+     *
+     * @param  array<mixed>  $keys
+     * @return list<string>
+     */
+    private function allowedHiddenColumns(array $keys): array
+    {
+        $hideable = collect($this->columns())
+            ->filter(fn (Column $column): bool => $column->isHideable())
+            ->map(fn (Column $column): string => $column->key)
+            ->all();
+
+        return array_values(array_unique(array_filter($keys, fn (mixed $key): bool => is_string($key) && in_array($key, $hideable, true))));
+    }
+
+    private function savedPreference(): ?GridPreference
+    {
+        $user = auth()->user();
+
+        return $user instanceof User ? $user->gridPreferences()->where('grid', $this->preferenceName())->first() : null;
+    }
+
+    /**
+     * @param  list<string>  $hidden
+     */
+    private function saveHiddenColumns(array $hidden): void
+    {
+        $this->hiddenColumns = $hidden;
+        $user = auth()->user();
+
+        if ($user instanceof User) {
+            $user->gridPreferences()->updateOrCreate(['grid' => $this->preferenceName()], ['hidden_columns' => $hidden]);
+        }
     }
 
     /**

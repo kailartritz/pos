@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Admin\RestaurantsGrid;
+use App\Models\GridPreference;
 use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -326,4 +327,58 @@ test('checked keys outside the filtered grid are ignored', function () {
 
     $this->assertModelMissing($pending);
     $this->assertModelExists($approved);
+});
+
+test('hiding a column removes it and keeps it hidden for that user only', function () {
+    $admin = User::factory()->create(['system_admin' => true]);
+    Restaurant::factory()->create(['name' => 'Harbor House', 'city' => 'Austin', 'state' => 'TX']);
+    $shownKeys = fn (array $columns): array => array_map(fn ($column) => $column->key, $columns);
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertSee('Austin, TX')
+        ->call('toggleColumn', 'location')
+        ->assertDontSee('Austin, TX')
+        ->assertViewHas('columns', fn (array $columns): bool => $shownKeys($columns) === ['name', 'status', 'created_by']);
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertSet('hiddenColumns', ['location'])
+        ->assertDontSee('Austin, TX')
+        ->call('toggleColumn', 'location')
+        ->assertSee('Austin, TX');
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertSet('hiddenColumns', [])
+        ->assertSee('Austin, TX');
+});
+
+test('show all brings every hidden column back', function () {
+    $admin = User::factory()->create(['system_admin' => true]);
+    GridPreference::factory()->for($admin)->create(['hidden_columns' => ['location', 'status']]);
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertSet('hiddenColumns', ['location', 'status'])
+        ->call('showAllColumns')
+        ->assertSet('hiddenColumns', []);
+
+    expect($admin->gridPreferences()->first()->hidden_columns)->toBe([]);
+});
+
+test('the restaurant name column and unknown columns cannot be hidden', function (string $key) {
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->call('toggleColumn', $key)
+        ->assertNotFound();
+})->with(['name', 'nope']);
+
+test('saved columns that no longer exist or cannot be hidden are ignored', function () {
+    $admin = User::factory()->create(['system_admin' => true]);
+    GridPreference::factory()->for($admin)->create(['hidden_columns' => ['name', 'nope', 'location', ['x']]]);
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertSet('hiddenColumns', ['location']);
 });

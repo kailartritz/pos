@@ -4,6 +4,15 @@ Database: `pos`
 
 This file is rewritten from the database after each migration.
 
+## grid_preferences
+
+- id
+- user_id
+- grid
+- hidden_columns
+- created_at
+- updated_at
+
 ## restaurants
 
 - id
