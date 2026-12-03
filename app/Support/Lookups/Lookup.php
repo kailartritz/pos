@@ -43,7 +43,8 @@ abstract class Lookup
     abstract protected function label(Model $row): string;
 
     /**
-     * How many characters must be typed before options are listed.
+     * How many characters must be typed before the server lists options, for every box using this lookup.
+     * A single box can ask for more with min-search-length (or ->minSearchLength() in a grid).
      */
     public function minimumSearchLength(): int
     {

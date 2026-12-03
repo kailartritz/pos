@@ -32,6 +32,8 @@ class ActionField
 
     private bool $multiple = false;
 
+    private int $minSearchLength = 0;
+
     private function __construct(
         public readonly string $type,
         public readonly string $key,
@@ -106,6 +108,21 @@ class ActionField
     public function options(): array
     {
         return $this->options;
+    }
+
+    /**
+     * List no options in this box until this many characters are typed.
+     */
+    public function minSearchLength(int $characters): self
+    {
+        $this->minSearchLength = max(0, $characters);
+
+        return $this;
+    }
+
+    public function minimumSearchLength(): int
+    {
+        return $this->minSearchLength;
     }
 
     public function lookup(): ?string

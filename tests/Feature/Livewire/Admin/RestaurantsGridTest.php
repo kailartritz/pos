@@ -35,7 +35,7 @@ test('searching applies every filter typed into the search popup', function () {
 
     $grid->set('filterInputs', ['name' => 'place', 'city' => 'aus', 'state' => 'TX', 'status' => 'P'])
         ->call('applyFilters')
-        ->assertSet('filterValues', ['name' => 'place', 'city' => 'aus', 'state' => 'TX', 'status' => 'P'])
+        ->assertSet('filterValues', ['name' => 'place', 'city' => 'aus', 'state' => ['TX'], 'status' => 'P'])
         ->assertSee('Pending Place')
         ->assertDontSee('Approved Place')
         ->assertDontSee('Ohio Place');
@@ -71,7 +71,24 @@ test('the created by filter keeps restaurants from any of the chosen users and s
         ->assertSet('filterValues', ['created_by' => [$ada->id, $grace->id]])
         ->assertSee(['Ada Diner', 'Grace Grill'])
         ->assertDontSee('Other Cafe')
-        ->assertSee('Ada Lovelace ('.$ada->email.')');
+        ->assertSee('Ada Lovelace ('.$ada->email.')')
+        // Each box has its own minimum: State lists on click, Created by waits for 3 characters.
+        ->assertSeeInOrder(['State', 'minLength\\\\u0022:0', 'Created by', 'minLength\\\\u0022:3'], false);
+});
+
+test('the state filter keeps restaurants in any of the chosen states and shows them by name', function () {
+    Restaurant::factory()->create(['name' => 'Texas Place', 'state' => 'TX']);
+    Restaurant::factory()->create(['name' => 'Ohio Place', 'state' => 'OH']);
+    Restaurant::factory()->create(['name' => 'Iowa Place', 'state' => 'IA']);
+
+    Livewire::withQueryParams(['filter' => ['state' => ['TX', 'OH']]])
+        ->actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertSet('filterValues', ['state' => ['TX', 'OH']])
+        ->assertSee(['Texas Place', 'Ohio Place'])
+        ->assertDontSee('Iowa Place')
+        ->assertSee('x-data="selectSearch(', false)
+        ->assertSee(['Texas', 'Ohio']);
 });
 
 test('filter values the filter does not offer are ignored', function () {
@@ -79,7 +96,7 @@ test('filter values the filter does not offer are ignored', function () {
 
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
-        ->set('filterInputs', ['status' => 'X', 'state' => ['TX'], 'created_by_id' => 'anything'])
+        ->set('filterInputs', ['status' => 'X', 'state' => ['ZZ', ['TX']], 'created_by_id' => 'anything'])
         ->call('applyFilters')
         ->assertSet('filterValues', [])
         ->assertSee('Pending Place')

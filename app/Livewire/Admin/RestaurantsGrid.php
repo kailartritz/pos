@@ -56,9 +56,9 @@ class RestaurantsGrid extends DataGrid
         return [
             Filter::text('name', 'Name'),
             Filter::text('city', 'City'),
-            Filter::select('state', 'State', Constants::US_STATES),
+            Filter::selectSearch('state', 'State', Constants::US_STATES)->multiple(),
             Filter::select('status', 'Status', Constants::RESTAURANT_STATUS),
-            Filter::selectSearch('created_by', 'Created by', 'users')->column('created_by_id')->multiple(),
+            Filter::selectSearch('created_by', 'Created by', 'users')->column('created_by_id')->multiple()->minSearchLength(3),
         ];
     }
 

@@ -2,9 +2,25 @@
  * Modals (see resources/views/components/modal.blade.php).
  * - data-modal-open="dialog-id" opens that dialog as a blocking, centered popup.
  * - data-modal-close inside a dialog closes it.
- * Clicking the dimmed background does not close it; the X (or Esc) does.
+ * Clicking the dimmed background, the X, or pressing Esc closes it.
+ *
+ * The dialog has no padding of its own, so a click whose target is the dialog itself landed on the
+ * background. It only counts if the press also started there, so dragging out of a field doesn't close it.
  */
+let pressedBackdrop = null;
+
+document.addEventListener('pointerdown', (event) => {
+    pressedBackdrop = event.target instanceof HTMLDialogElement && event.target.open ? event.target : null;
+});
+
 document.addEventListener('click', (event) => {
+    if (event.target instanceof HTMLDialogElement && event.target === pressedBackdrop) {
+        event.target.close();
+        pressedBackdrop = null;
+
+        return;
+    }
+
     const opener = event.target.closest('[data-modal-open]');
 
     if (opener) {
@@ -142,20 +158,20 @@ document.addEventListener('alpine:init', () => {
 
             const term = this.term.trim();
 
-            if (config.options) {
-                this.results = config.options.filter((option) => option.label.toLowerCase().includes(term.toLowerCase()));
-                this.note = this.results.length > 0 ? '' : 'No matches';
-                this.active = this.results.length > 0 ? 0 : null;
-
-                return;
-            }
-
             this.request?.abort();
 
             if (term.length < config.minLength) {
                 this.results = [];
                 this.active = null;
-                this.note = `Type at least ${config.minLength} characters`;
+                this.note = `Type at least ${config.minLength} ${config.minLength === 1 ? 'character' : 'characters'}`;
+
+                return;
+            }
+
+            if (config.options) {
+                this.results = config.options.filter((option) => option.label.toLowerCase().includes(term.toLowerCase()));
+                this.note = this.results.length > 0 ? '' : 'No matches';
+                this.active = this.results.length > 0 ? 0 : null;
 
                 return;
             }

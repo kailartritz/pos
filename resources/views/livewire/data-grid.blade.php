@@ -25,9 +25,25 @@
     @endif
 
     <div class="data-grid-toolbar">
+        {{-- Search and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows. Both rows sit on the right. --}}
+        @if ($filters !== [] || $hasBulkActions)
+            <div class="data-grid-toolbar-actions">
+                @if ($filters !== [])
+                    @if ($hasActiveFilters)
+                        <x-button size="sm" type="button" wire:click="clearFilters">Clear filter</x-button>
+                    @endif
+                    <x-button size="sm" type="button" :data-modal-open="$searchModalId">Search</x-button>
+                @endif
+
+                @foreach ($bulkActions as $action)
+                    <x-button size="sm" type="button" wire:click="runAction({{ Js::from($action->key) }})">{{ $action->label }}</x-button>
+                @endforeach
+            </div>
+        @endif
+
         {{-- Like the Class of X tables: the row count, a drop-down to jump to any page, and a box to type how many rows a page shows. --}}
-        <div class="data-grid-paging">
-            @if ($rows->total() > 0)
+        @if ($rows->total() > 0)
+            <div class="data-grid-paging">
                 <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
 
                 @if ($rows->hasPages())
@@ -57,22 +73,6 @@
                     wire:model.change.live="perPage"
                 />
                 <span class="data-grid-summary">per page</span>
-            @endif
-        </div>
-
-        {{-- Search and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows. --}}
-        @if ($filters !== [] || $hasBulkActions)
-            <div class="data-grid-toolbar-actions">
-                @if ($filters !== [])
-                    @if ($hasActiveFilters)
-                        <x-button size="sm" type="button" wire:click="clearFilters">Clear filter</x-button>
-                    @endif
-                    <x-button size="sm" type="button" :data-modal-open="$searchModalId">Search</x-button>
-                @endif
-
-                @foreach ($bulkActions as $action)
-                    <x-button size="sm" type="button" wire:click="runAction({{ Js::from($action->key) }})">{{ $action->label }}</x-button>
-                @endforeach
             </div>
         @endif
     </div>
@@ -94,6 +94,7 @@
                                 :lookup="$filter->lookup()"
                                 :options="$filter->lookup() === null ? $filter->options() : null"
                                 :multiple="$filter->isMultiple()"
+                                :min-search-length="$filter->minimumSearchLength()"
                                 :value="$filterInputs[$filter->key] ?? null"
                                 wire:model="filterInputs.{{ $filter->key }}"
                             />
@@ -137,6 +138,7 @@
                                 :lookup="$field->lookup()"
                                 :options="$field->lookup() === null ? $field->options() : null"
                                 :multiple="$field->isMultiple()"
+                                :min-search-length="$field->minimumSearchLength()"
                                 :value="$actionInputs[$field->key] ?? null"
                                 wire:model="actionInputs.{{ $field->key }}"
                                 wire:key="action-{{ $popupAction->key }}-{{ $openActionRow }}-{{ $field->key }}"

@@ -4,6 +4,7 @@
     'lookup' => null,
     'options' => null,
     'multiple' => false,
+    'minSearchLength' => null,
     'value' => null,
     'placeholder' => 'Search',
     'optional' => false,
@@ -18,6 +19,7 @@
     A searchable select. Options come from a lookup (lookup="users", see config/lookups.php),
     searched on the server as the user types, or from a fixed list (:options="[value => label]").
     "multiple" lets the user pick several values; they are posted as name[].
+    "min-search-length" lists no options until that many characters are typed (a lookup can require more).
 
     Works in a plain form (hidden inputs carry the values) and in Livewire with wire:model,
     which gets a string, or a list of strings when "multiple". Styles are the .select-search classes in app.css.
@@ -52,7 +54,7 @@
         'url' => $lookup !== null ? route('lookups.show', $lookup) : null,
         'options' => $lookup === null ? collect($options ?? [])->map(fn ($optionLabel, $optionValue) => ['value' => (string) $optionValue, 'label' => (string) $optionLabel])->values()->all() : null,
         'multiple' => (bool) $multiple,
-        'minLength' => $lookupInstance?->minimumSearchLength() ?? 0,
+        'minLength' => max($lookupInstance?->minimumSearchLength() ?? 0, (int) $minSearchLength),
         'chosen' => collect($labels)->map(fn (string $optionLabel, string $optionValue) => ['value' => $optionValue, 'label' => $optionLabel])->values()->all(),
     ];
 

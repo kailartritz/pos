@@ -34,6 +34,8 @@ class Filter
 
     private bool $multiple = false;
 
+    private int $minSearchLength = 0;
+
     private function __construct(
         public readonly string $type,
         public readonly string $key,
@@ -131,6 +133,21 @@ class Filter
         return $this->options;
     }
 
+    /**
+     * List no options in this box until this many characters are typed.
+     */
+    public function minSearchLength(int $characters): self
+    {
+        $this->minSearchLength = max(0, $characters);
+
+        return $this;
+    }
+
+    public function minimumSearchLength(): int
+    {
+        return $this->minSearchLength;
+    }
+
     public function lookup(): ?string
     {
         return $this->lookup;
@@ -191,6 +208,10 @@ class Filter
      */
     private function normalizeSelectSearch(mixed $value): string|array|null
     {
+        if (! $this->multiple && is_array($value)) {
+            return null;
+        }
+
         $values = collect(is_array($value) ? $value : [$value])
             ->filter(fn (mixed $item): bool => (is_string($item) || is_int($item)) && trim((string) $item) !== '')
             ->map(fn (string|int $item): string => (string) $item)
