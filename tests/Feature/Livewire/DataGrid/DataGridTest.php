@@ -196,6 +196,15 @@ test('the last visible column cannot be hidden', function () {
         ->assertSet('hiddenColumns', []);
 });
 
+test('a grid without cards shows the list view even when grid was picked this session', function () {
+    session(['data_grid.layout' => 'grid']);
+
+    Livewire::test(UsersByJoinDateGrid::class)
+        ->assertViewHas('currentLayout', 'list');
+
+    expect(session('data_grid.layout'))->toBe('grid');
+});
+
 test('a grid without a card format only offers the list view', function () {
     Livewire::test(UsersByJoinDateGrid::class)
         ->assertViewHas('layouts', ['list'])

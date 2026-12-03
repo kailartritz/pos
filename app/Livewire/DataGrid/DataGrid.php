@@ -114,10 +114,14 @@ abstract class DataGrid extends Component
 
     /**
      * The view the user picked: LayoutGrid (cards) or LayoutList (table). Empty means the grid's default.
-     * Like hidden columns, it lasts only while the page is open.
+     * The pick is kept in the session (LayoutSessionKey) for every grid, so someone on a phone who picks Grid,
+     * or on a desktop who picks List, gets that view on each grid that offers it until they sign out.
      */
     #[Locked]
     public string $layout = '';
+
+    /** The session key holding the user's last Grid/List pick, shared by all grids. */
+    public const string LayoutSessionKey = 'data_grid.layout';
 
     /**
      * Whether reorder mode is on (see reorderColumn()).
@@ -252,6 +256,9 @@ abstract class DataGrid extends Component
     public function mount(): void
     {
         $this->filterInputs = $this->filterValues;
+
+        $savedLayout = session(self::LayoutSessionKey);
+        $this->layout = in_array($savedLayout, [self::LayoutGrid, self::LayoutList], true) ? $savedLayout : '';
     }
 
     /**
@@ -278,13 +285,14 @@ abstract class DataGrid extends Component
      * Show every column again.
      */
     /**
-     * Switch between the grid view (cards) and the list view (table). Only grids with a cardFormat() have a grid view.
+     * Switch between the grid view (cards) and the list view (table), and remember the pick for this session. Only grids with a cardFormat() have a grid view.
      */
     public function showLayout(string $layout): void
     {
         abort_unless(in_array($layout, $this->availableLayouts(), true), 404);
 
         $this->layout = $layout;
+        session([self::LayoutSessionKey => $layout]);
     }
 
     public function showAllColumns(): void

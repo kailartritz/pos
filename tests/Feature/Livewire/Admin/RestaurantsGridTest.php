@@ -416,3 +416,23 @@ test('in the grid view the sort buttons are in the columns popup, not above the 
         ->assertDontSee('to sort the cards by it')
         ->assertDontSee('Sort by Location');
 });
+
+test('the grid or list pick is remembered for the session', function () {
+    $admin = User::factory()->create(['system_admin' => true]);
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertViewHas('currentLayout', 'grid')
+        ->call('showLayout', 'list');
+
+    expect(session('data_grid.layout'))->toBe('list');
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertViewHas('currentLayout', 'list')
+        ->call('showLayout', 'grid');
+
+    Livewire::actingAs($admin)
+        ->test(RestaurantsGrid::class)
+        ->assertViewHas('currentLayout', 'grid');
+});
