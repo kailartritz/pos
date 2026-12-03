@@ -3,6 +3,8 @@
     'size' => 'md',
     'href' => null,
     'type' => 'submit',
+    // "summary" draws the button as the <summary> that opens a <details> menu.
+    'as' => null,
 ])
 
 @php
@@ -16,7 +18,9 @@
     ];
 @endphp
 
-@if ($href)
+@if ($as === 'summary')
+    <summary {{ $attributes->class([...$classes, 'cursor-pointer list-none [&::-webkit-details-marker]:hidden']) }}>{{ $slot }}</summary>
+@elseif ($href)
     <a href="{{ $href }}" {{ $attributes->class($classes) }}>{{ $slot }}</a>
 @else
     <button type="{{ $type }}" {{ $attributes->class($classes) }}>{{ $slot }}</button>

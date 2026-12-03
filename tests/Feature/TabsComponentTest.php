@@ -7,7 +7,7 @@ test('tabs render every tab as a link, marking only the current one', function (
 
     expect($html)
         ->toContain('aria-label="Restaurant"')
-        ->toContain('data-tabs-more')
+        ->toContain('data-overflow-more')
         ->and(preg_match('#<a href="/one"\s+aria-current="page"\s+class="tab">Details</a>#', $html))->toBe(1)
         ->and(preg_match('#<a href="/two"\s+class="tab">Menu &amp; hours</a>#', $html))->toBe(1)
         ->and(substr_count($html, 'aria-current="page"'))->toBe(1);

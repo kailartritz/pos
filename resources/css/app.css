@@ -117,9 +117,34 @@ html:has(dialog[open]) {
         gap: 0.75rem;
     }
 
+    /* One row of buttons across the grid's width; the ones that don't fit go into "More" (see resources/js/app.js). */
     .data-grid-toolbar-actions {
-        flex-wrap: wrap;
+        align-self: stretch;
         justify-content: flex-end;
+        min-width: 0;
+    }
+
+    .data-grid-toolbar-list {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 0.75rem;
+        min-width: 0;
+        overflow-x: clip;
+    }
+
+    .data-grid-toolbar-list > * {
+        flex: none;
+        white-space: nowrap;
+    }
+
+    .data-grid-toolbar-list > [hidden] {
+        display: none;
+    }
+
+    .data-grid-more {
+        position: relative;
+        flex: none;
     }
 
     .data-grid-form {
@@ -423,7 +448,8 @@ html:has(dialog[open]) {
         display: none;
     }
 
-    .tabs-more-menu {
+    /* The "More" menu of an overflow row (tabs and data grid toolbars; see resources/js/app.js). */
+    .more-menu {
         position: absolute;
         z-index: 20;
         top: calc(100% + 0.25rem);
@@ -438,16 +464,26 @@ html:has(dialog[open]) {
         box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.15);
     }
 
-    .tabs-more-item {
+    .more-menu-item {
+        display: block;
+        width: 100%;
         border-radius: 0.25rem;
         padding: 0.5rem 0.75rem;
+        text-align: left;
         font-size: 0.875rem;
         color: var(--ink);
         white-space: nowrap;
+        cursor: pointer;
     }
 
-    .tabs-more-item:hover {
+    .more-menu-item:hover,
+    .more-menu-item:focus-visible {
         background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+        outline: none;
+    }
+
+    .more-menu-item[hidden] {
+        display: none;
     }
 }
 

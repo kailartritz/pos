@@ -19,6 +19,23 @@
     // In the grid view the sort buttons live in the Columns popup, so it is offered whenever there is something to hide or sort.
     $sortsInColumnsPopup = $currentLayout === DataGrid::LayoutGrid && ! $reordering && collect($allColumns)->contains(fn ($column) => $column->isSortable());
     $hasColumnsPopup = $hasHideableColumns || $sortsInColumnsPopup;
+    // Search, Columns, Reorder and the bulk actions, in toolbar order: each runs a method ("click") or opens a popup ("modal").
+    $toolbarButtons = [];
+    if ($filters !== []) {
+        if ($hasActiveFilters) {
+            $toolbarButtons[] = ['label' => 'Clear filter', 'click' => 'clearFilters', 'modal' => null];
+        }
+        $toolbarButtons[] = ['label' => 'Search', 'click' => null, 'modal' => $searchModalId];
+    }
+    if ($hasColumnsPopup) {
+        $toolbarButtons[] = ['label' => 'Columns', 'click' => null, 'modal' => $columnsModalId];
+    }
+    if ($canReorder) {
+        $toolbarButtons[] = ['label' => 'Reorder', 'click' => 'startReorder', 'modal' => null];
+    }
+    foreach ($bulkActions as $action) {
+        $toolbarButtons[] = ['label' => $action->label, 'click' => 'runAction('.Js::from($action->key).')', 'modal' => null];
+    }
     $pageKeys = $rows->getCollection()->map(fn ($row) => $rowKey($row))->values()->all();
 @endphp
 
@@ -40,26 +57,23 @@
             <div class="data-grid-toolbar-actions">
                 <x-button size="sm" type="button" wire:click="stopReorder">Done</x-button>
             </div>
-        @elseif ($filters !== [] || $hasColumnsPopup || $canReorder || $hasBulkActions)
-            <div class="data-grid-toolbar-actions">
-                @if ($filters !== [])
-                    @if ($hasActiveFilters)
-                        <x-button size="sm" type="button" wire:click="clearFilters">Clear filter</x-button>
-                    @endif
-                    <x-button size="sm" type="button" :data-modal-open="$searchModalId">Search</x-button>
-                @endif
+        @elseif ($toolbarButtons !== [])
+            {{-- One row only: buttons that don't fit move, in order, into "More" (resources/js/app.js). The menu holds a hidden copy of each button. --}}
+            <div class="data-grid-toolbar-actions" data-overflow>
+                <div class="data-grid-toolbar-list" data-overflow-list>
+                    @foreach ($toolbarButtons as $button)
+                        <x-button size="sm" type="button" :wire:click="$button['click']" :data-modal-open="$button['modal']">{{ $button['label'] }}</x-button>
+                    @endforeach
+                </div>
 
-                @if ($hasColumnsPopup)
-                    <x-button size="sm" type="button" :data-modal-open="$columnsModalId">Columns</x-button>
-                @endif
-
-                @if ($canReorder)
-                    <x-button size="sm" type="button" wire:click="startReorder">Reorder</x-button>
-                @endif
-
-                @foreach ($bulkActions as $action)
-                    <x-button size="sm" type="button" wire:click="runAction({{ Js::from($action->key) }})">{{ $action->label }}</x-button>
-                @endforeach
+                <details class="data-grid-more" data-overflow-more data-dropdown hidden>
+                    <x-button size="sm" as="summary">More <span aria-hidden="true">▾</span></x-button>
+                    <div class="more-menu" data-overflow-menu>
+                        @foreach ($toolbarButtons as $button)
+                            <button type="button" class="more-menu-item" @if ($button['click']) wire:click="{{ $button['click'] }}" @endif @if ($button['modal']) data-modal-open="{{ $button['modal'] }}" @endif hidden>{{ $button['label'] }}</button>
+                        @endforeach
+                    </div>
+                </details>
             </div>
         @endif
 

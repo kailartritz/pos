@@ -208,37 +208,62 @@ document.addEventListener('alpine:init', () => {
 });
 
 /**
- * Tabs (see resources/views/components/tabs.blade.php), like the Class of X tabs.
- * Tabs that don't fit the row move into the "More" menu, keeping their order; the current tab always stays in
- * the row. Widths are measured, not guessed, and the row is laid out again whenever its width changes.
+ * Rows that never wrap: tabs (resources/views/components/tabs.blade.php) and data grid toolbars
+ * (resources/views/livewire/data-grid.blade.php), like the Class of X tabs.
+ *
+ * Items that don't fit the row move, in order, into the "More" menu at its end; an item marked aria-current="page"
+ * always stays in the row. Widths are measured, not guessed, and the row is fitted again whenever its width or
+ * contents change (Livewire re-renders a grid's toolbar, which puts every item back).
+ *
+ * Markup: [data-overflow] holds [data-overflow-list] (the items) and [data-overflow-more] (a <details> holding
+ * [data-overflow-menu]). With data-overflow-clone="class" the menu is filled with copies of the items carrying that
+ * class; otherwise the menu already holds one copy of each item, in the same order, hidden until needed.
  */
-const layoutTabs = (nav) => {
-    const list = nav.querySelector('[data-tabs-list]');
-    const more = nav.querySelector('[data-tabs-more]');
-    const menu = nav.querySelector('[data-tabs-menu]');
-    const tabs = [...list.children].filter((element) => element.matches('.tab'));
+const fitOverflowRow = (row) => {
+    const list = row.querySelector('[data-overflow-list]');
+    const more = row.querySelector('[data-overflow-more]');
+    const menu = row.querySelector('[data-overflow-menu]');
 
-    // Start from every tab in the row, then measure.
-    tabs.forEach((tab) => {
-        tab.hidden = false;
+    if (!list || !more || !menu) {
+        return;
+    }
+
+    const items = [...list.children];
+    const cloneClass = row.dataset.overflowClone;
+    const menuItems = cloneClass ? [] : [...menu.children];
+
+    // Start from every item in the row, then measure.
+    items.forEach((item) => {
+        item.hidden = false;
     });
-    menu.replaceChildren();
-    more.hidden = true;
-    more.open = false;
 
-    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
-    const widths = tabs.map((tab) => tab.getBoundingClientRect().width);
+    if (cloneClass) {
+        menu.replaceChildren();
+    } else {
+        menuItems.forEach((item) => {
+            item.hidden = true;
+        });
+    }
+
+    const wasOpen = more.open;
+    more.hidden = true;
+
+    const rowGap = parseFloat(getComputedStyle(row).columnGap) || 0;
     const listGap = parseFloat(getComputedStyle(list).columnGap) || 0;
-    const allWidth = widths.reduce((total, width) => total + width, 0) + listGap * Math.max(0, tabs.length - 1);
-    const available = nav.clientWidth;
+    const widths = items.map((item) => item.getBoundingClientRect().width);
+    const allWidth = widths.reduce((total, width) => total + width, 0) + listGap * Math.max(0, items.length - 1);
+    const available = row.clientWidth;
 
     if (allWidth <= available) {
+        more.open = false;
+
         return;
     }
 
     more.hidden = false;
-    const budget = available - more.getBoundingClientRect().width - gap;
-    const current = tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
+    more.open = wasOpen;
+    const budget = available - more.getBoundingClientRect().width - rowGap;
+    const current = items.findIndex((item) => item.getAttribute('aria-current') === 'page');
     const kept = new Set();
     let used = 0;
 
@@ -247,7 +272,7 @@ const layoutTabs = (nav) => {
         used = widths[current];
     }
 
-    for (let index = 0; index < tabs.length; index++) {
+    for (let index = 0; index < items.length; index++) {
         if (index === current) {
             continue;
         }
@@ -262,25 +287,75 @@ const layoutTabs = (nav) => {
         used += width;
     }
 
-    tabs.forEach((tab, index) => {
+    items.forEach((item, index) => {
         if (kept.has(index)) {
             return;
         }
 
-        tab.hidden = true;
-        const item = tab.cloneNode(true);
-        item.hidden = false;
-        item.className = 'tabs-more-item';
-        menu.append(item);
+        item.hidden = true;
+
+        if (cloneClass) {
+            const copy = item.cloneNode(true);
+            copy.hidden = false;
+            copy.className = cloneClass;
+            copy.removeAttribute('aria-current');
+            menu.append(copy);
+        } else if (menuItems[index]) {
+            menuItems[index].hidden = false;
+        }
     });
 };
 
-const tabsObserver = new ResizeObserver((entries) => entries.forEach((entry) => layoutTabs(entry.target)));
+const resizedRows = new ResizeObserver((entries) => entries.forEach((entry) => fitOverflowRow(entry.target)));
+const watchedRows = new WeakSet();
 
-document.querySelectorAll('[data-tabs]').forEach((nav) => {
-    layoutTabs(nav);
-    tabsObserver.observe(nav);
+const fitRows = (rows) => {
+    rows.forEach((row) => {
+        if (!watchedRows.has(row)) {
+            watchedRows.add(row);
+            resizedRows.observe(row);
+        }
+
+        fitOverflowRow(row);
+    });
+};
+
+// Refit rows whose items change (or that appear) before the browser paints, ignoring the changes fitting makes.
+const changedRows = new MutationObserver((mutations) => {
+    const rows = new Set();
+
+    mutations.forEach((mutation) => {
+        const target = mutation.target instanceof Element ? mutation.target : mutation.target.parentElement;
+        const row = target?.closest('[data-overflow]');
+
+        if (row) {
+            rows.add(row);
+        }
+
+        mutation.addedNodes.forEach((node) => {
+            if (node instanceof Element) {
+                (node.matches('[data-overflow]') ? [node] : node.querySelectorAll('[data-overflow]')).forEach((added) => rows.add(added));
+            }
+        });
+    });
+
+    if (rows.size > 0) {
+        fitRows(rows);
+        changedRows.takeRecords();
+    }
 });
 
-// Web fonts can change tab widths after the first layout.
-document.fonts?.ready.then(() => document.querySelectorAll('[data-tabs]').forEach(layoutTabs));
+changedRows.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+fitRows(document.querySelectorAll('[data-overflow]'));
+
+// Web fonts can change widths after the first fit.
+document.fonts?.ready.then(() => document.querySelectorAll('[data-overflow]').forEach(fitOverflowRow));
+
+// Picking an item from a More menu closes the menu.
+document.addEventListener('click', (event) => {
+    const picked = event.target.closest('[data-overflow-menu] > *');
+
+    if (picked) {
+        picked.closest('details').open = false;
+    }
+});

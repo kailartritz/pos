@@ -189,6 +189,18 @@ test('unknown actions and confirming with no popup open are refused', function (
         ->assertNotFound();
 });
 
+test('the More menu holds a hidden copy of every toolbar button, running the same action', function () {
+    $html = Livewire::test(UsersWithActionsGrid::class)->html();
+    $menu = str($html)->after('data-overflow-menu')->before('</details>')->toString();
+
+    expect($html)->toContain('data-overflow-more')
+        ->and($menu)->toContain('wire:click="runAction(&#039;rename&#039;)"')
+        ->and($menu)->toContain('wire:click="runAction(&#039;assign&#039;)"')
+        ->and($menu)->not->toContain('Forbidden thing')
+        ->and(substr_count($menu, 'class="more-menu-item"'))->toBe(substr_count($menu, ' hidden>'))
+        ->and(substr_count($html, 'runAction(&#039;rename&#039;)'))->toBe(2);
+});
+
 test('the last visible column cannot be hidden', function () {
     Livewire::actingAs(User::factory()->create())
         ->test(UsersByJoinDateGrid::class)
