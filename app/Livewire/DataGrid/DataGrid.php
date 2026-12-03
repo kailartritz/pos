@@ -2,8 +2,6 @@
 
 namespace App\Livewire\DataGrid;
 
-use App\Models\GridPreference;
-use App\Models\User;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
@@ -27,7 +25,7 @@ use Livewire\WithPagination;
  *   Livewire updates do not pass through the page route's middleware.
  *
  * Filters, sorting and the page number are kept in the URL, so a filtered grid can be linked to.
- * Hidden columns are saved per user (GridPreference).
+ * Hidden columns last only while the page is open.
  * Rows are loaded fresh on each render and never stored on the component. Checked rows are kept
  * as their keys and are matched against the grid's query again when an action runs.
  */
@@ -100,7 +98,7 @@ abstract class DataGrid extends Component
     public const int MaxPerPage = 100;
 
     /**
-     * Keys of the columns the user hid. Saved per user and grid (GridPreference), so they stay hidden on every visit.
+     * Keys of the columns the user hid. They stay hidden only while the page is open; it isn't saved anywhere.
      *
      * @var list<string>
      */
@@ -198,11 +196,10 @@ abstract class DataGrid extends Component
     public function mount(): void
     {
         $this->filterInputs = $this->filterValues;
-        $this->hiddenColumns = $this->allowedHiddenColumns($this->savedPreference()?->hidden_columns ?? []);
     }
 
     /**
-     * Hide a column, or show it again, and remember that for this user. The last visible column can't be hidden.
+     * Hide a column, or show it again. The last visible column can't be hidden.
      */
     public function toggleColumn(string $key): void
     {
@@ -218,7 +215,7 @@ abstract class DataGrid extends Component
             $hidden[] = $key;
         }
 
-        $this->saveHiddenColumns($hidden);
+        $this->hiddenColumns = $hidden;
     }
 
     /**
@@ -226,16 +223,7 @@ abstract class DataGrid extends Component
      */
     public function showAllColumns(): void
     {
-        $this->saveHiddenColumns([]);
-    }
-
-    /**
-     * The name a user's saved settings for this grid are stored under. Defaults to the Livewire name,
-     * e.g. "admin.restaurants-grid".
-     */
-    protected function preferenceName(): string
-    {
-        return $this->getName();
+        $this->hiddenColumns = [];
     }
 
     public function applyFilters(): void
@@ -503,26 +491,6 @@ abstract class DataGrid extends Component
             ->all();
 
         return array_values(array_unique(array_filter($keys, fn (mixed $key): bool => is_string($key) && in_array($key, $hideable, true))));
-    }
-
-    private function savedPreference(): ?GridPreference
-    {
-        $user = auth()->user();
-
-        return $user instanceof User ? $user->gridPreferences()->where('grid', $this->preferenceName())->first() : null;
-    }
-
-    /**
-     * @param  list<string>  $hidden
-     */
-    private function saveHiddenColumns(array $hidden): void
-    {
-        $this->hiddenColumns = $hidden;
-        $user = auth()->user();
-
-        if ($user instanceof User) {
-            $user->gridPreferences()->updateOrCreate(['grid' => $this->preferenceName()], ['hidden_columns' => $hidden]);
-        }
     }
 
     /**

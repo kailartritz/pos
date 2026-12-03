@@ -40,11 +40,6 @@ class User extends Authenticatable
         return $this->hasMany(Restaurant::class, 'created_by_id');
     }
 
-    public function gridPreferences(): HasMany
-    {
-        return $this->hasMany(GridPreference::class);
-    }
-
     /**
      * @return Attribute<string, never>
      */
