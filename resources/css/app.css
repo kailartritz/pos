@@ -146,6 +146,29 @@ html:has(dialog[open]) {
         gap: 0.75rem;
     }
 
+    .data-grid-hint {
+        font-size: 0.875rem;
+        color: var(--muted);
+    }
+
+    /* A column in the Columns popup: its show/hide checkbox, and in the grid view its sort button on the right. */
+    .data-grid-column-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+    }
+
+    .data-grid-column-row .data-grid-sort {
+        color: var(--muted);
+        font-size: 0.875rem;
+    }
+
+    .data-grid-column-row .data-grid-sort:hover,
+    .data-grid-column-row .data-grid-sort.data-grid-sorted {
+        color: var(--ink);
+    }
+
     .data-grid-confirm {
         font-size: 0.875rem;
     }
@@ -264,18 +287,6 @@ html:has(dialog[open]) {
         gap: 0.75rem 1.25rem;
     }
 
-    .data-grid-card-sorts {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.5rem 1rem;
-        font-size: 0.75rem;
-        font-weight: 600;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-        color: var(--muted);
-    }
-
     .data-grid-sort.data-grid-sorted {
         color: var(--ink);
     }
@@ -299,6 +310,27 @@ html:has(dialog[open]) {
         padding: 1.25rem;
         font-size: 0.875rem;
         box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+    }
+
+    /* Reorder mode: the grip each row or card is dragged by. */
+    .data-grid-drag-handle {
+        align-self: flex-start;
+        border-radius: 0.25rem;
+        padding: 0 0.25rem;
+        font-size: 1.125rem;
+        line-height: 1.5rem;
+        color: var(--muted);
+        cursor: grab;
+        touch-action: none;
+    }
+
+    .data-grid-drag-handle:hover {
+        color: var(--ink);
+    }
+
+    body.sorting,
+    body.sorting .data-grid-drag-handle {
+        cursor: grabbing;
     }
 
     /* For card views: a header row (e.g. logo and name), then label/value pairs. */

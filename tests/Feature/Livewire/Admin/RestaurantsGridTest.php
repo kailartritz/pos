@@ -401,3 +401,18 @@ test('an unknown view is refused', function () {
         ->call('showLayout', 'cards')
         ->assertNotFound();
 });
+
+test('in the grid view the sort buttons are in the columns popup, not above the cards', function () {
+    Restaurant::factory()->create(['name' => 'Harbor House']);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertSee('to sort the cards by it')
+        ->assertSee('Sort by Location')
+        ->assertDontSeeHtml('data-grid-card-sorts')
+        ->call('sortBy', 'location')
+        ->assertSet('sort', 'location,status,name')
+        ->call('showLayout', 'list')
+        ->assertDontSee('to sort the cards by it')
+        ->assertDontSee('Sort by Location');
+});

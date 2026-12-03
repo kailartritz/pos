@@ -13,7 +13,12 @@
     $searchModalId = $gridId.'-search';
     $hasBulkActions = $bulkActions->isNotEmpty();
     $hasActionColumn = $hasBulkActions || $rowActions->isNotEmpty();
+    // While reordering, the action column holds the drag handles instead.
+    $showsActionColumn = $hasActionColumn || $reordering;
     $hasHideableColumns = collect($allColumns)->contains(fn ($column) => $column->isHideable());
+    // In the grid view the sort buttons live in the Columns popup, so it is offered whenever there is something to hide or sort.
+    $sortsInColumnsPopup = $currentLayout === DataGrid::LayoutGrid && ! $reordering && collect($allColumns)->contains(fn ($column) => $column->isSortable());
+    $hasColumnsPopup = $hasHideableColumns || $sortsInColumnsPopup;
     $pageKeys = $rows->getCollection()->map(fn ($row) => $rowKey($row))->values()->all();
 @endphp
 
@@ -27,8 +32,15 @@
     @endif
 
     <div class="data-grid-toolbar">
-        {{-- Search, Columns and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows. Both rows sit on the right. --}}
-        @if ($filters !== [] || $hasHideableColumns || $hasBulkActions)
+        {{--
+            Search, Columns, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
+            While reordering, Done is the only button. Both rows sit on the right.
+        --}}
+        @if ($reordering)
+            <div class="data-grid-toolbar-actions">
+                <x-button size="sm" type="button" wire:click="stopReorder">Done</x-button>
+            </div>
+        @elseif ($filters !== [] || $hasColumnsPopup || $canReorder || $hasBulkActions)
             <div class="data-grid-toolbar-actions">
                 @if ($filters !== [])
                     @if ($hasActiveFilters)
@@ -37,8 +49,12 @@
                     <x-button size="sm" type="button" :data-modal-open="$searchModalId">Search</x-button>
                 @endif
 
-                @if ($hasHideableColumns)
+                @if ($hasColumnsPopup)
                     <x-button size="sm" type="button" :data-modal-open="$columnsModalId">Columns</x-button>
+                @endif
+
+                @if ($canReorder)
+                    <x-button size="sm" type="button" wire:click="startReorder">Reorder</x-button>
                 @endif
 
                 @foreach ($bulkActions as $action)
@@ -48,7 +64,7 @@
         @endif
 
         {{-- The grid/list switch (when the grid has cards), then, like the Class of X tables: the row count, a drop-down to jump to any page, and a box to type how many rows a page shows. --}}
-        @if ($rows->total() > 0 || count($layouts) > 1)
+        @if ($rows->total() > 0 || count($layouts) > 1 || $reordering)
             <div class="data-grid-paging">
                 @if (count($layouts) > 1)
                     <div class="data-grid-layout-toggle" role="group" aria-label="View">
@@ -63,7 +79,9 @@
                     </div>
                 @endif
 
-                @if ($rows->total() > 0)
+                @if ($reordering)
+                    <span class="data-grid-summary">Drag the handles to reorder. Each move is saved.</span>
+                @elseif ($rows->total() > 0)
                     <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
 
                     @if ($rows->hasPages())
@@ -139,22 +157,35 @@
         </x-modal>
     @endif
 
-    {{-- Each checkbox shows or hides a column and saves that for the user. wire:ignore.self keeps the popup open while Livewire updates it. --}}
-    @if ($hasHideableColumns)
+    {{--
+        Each checkbox shows or hides a column while the page is open. In the grid view, cards have no headers to click,
+        so each sortable column's sort button sits here too. wire:ignore.self keeps the popup open while Livewire updates it.
+    --}}
+    @if ($hasColumnsPopup)
         <x-modal :id="$columnsModalId" title="Columns" wire:ignore.self>
             <div class="data-grid-form">
+                @if ($sortsInColumnsPopup)
+                    <p class="data-grid-hint">Check the columns to show. Click a column's arrows to sort the cards by it; the number is its place in the sort order.</p>
+                @endif
+
                 <div class="data-grid-column-list">
                     @foreach ($allColumns as $column)
                         @php $isShown = ! in_array($column->key, $hiddenColumns, true); @endphp
 
-                        <x-checkbox
-                            :name="$gridId.'-column-'.$column->key"
-                            :label="$column->label"
-                            :checked="$isShown"
-                            :disabled="! $column->isHideable()"
-                            wire:key="column-{{ $column->key }}-{{ $isShown ? 'shown' : 'hidden' }}"
-                            wire:click="toggleColumn({{ Js::from($column->key) }})"
-                        />
+                        <div class="data-grid-column-row">
+                            <x-checkbox
+                                :name="$gridId.'-column-'.$column->key"
+                                :label="$column->label"
+                                :checked="$isShown"
+                                :disabled="! $column->isHideable()"
+                                wire:key="column-{{ $column->key }}-{{ $isShown ? 'shown' : 'hidden' }}"
+                                wire:click="toggleColumn({{ Js::from($column->key) }})"
+                            />
+
+                            @if ($sortsInColumnsPopup && $column->isSortable())
+                                @include('livewire.data-grid.sort-button', ['showLabel' => false])
+                            @endif
+                        </div>
                     @endforeach
                 </div>
 
@@ -206,21 +237,10 @@
     @endif
 
     @if ($currentLayout === DataGrid::LayoutGrid)
-        {{-- Grid view: each row is a card drawn by the grid's cardFormat() view. Cards have no headers, so sorting and checking the page sit in a bar above them. --}}
-        @if ($hasBulkActions || collect($columns)->contains(fn ($column) => $column->isSortable()))
+        {{-- Grid view: each row is a card drawn by the grid's cardFormat() view. Cards have no header row, so Select All sits above them (sorting is in the Columns popup). --}}
+        @if (! $reordering && $hasBulkActions)
             <div class="data-grid-card-bar">
-                @if ($hasBulkActions)
-                    @include('livewire.data-grid.page-checkbox', ['hideLabel' => false])
-                @endif
-
-                <div class="data-grid-card-sorts">
-                    <span class="data-grid-summary">Sort by</span>
-                    @foreach ($columns as $column)
-                        @if ($column->isSortable())
-                            @include('livewire.data-grid.sort-button')
-                        @endif
-                    @endforeach
-                </div>
+                @include('livewire.data-grid.page-checkbox', ['hideLabel' => false])
             </div>
         @endif
 
@@ -229,15 +249,17 @@
                 <p class="data-grid-empty">{{ $emptyText }}</p>
             </x-card>
         @else
-            <div class="data-grid-cards">
+            <div class="data-grid-cards" wire:key="cards-{{ $reordering ? 'reorder' : 'view' }}" @if ($reordering) wire:sort="moveRow" @endif>
                 @foreach ($rows as $row)
                     @php
                         $key = $rowKey($row);
                         $label = $rowLabel($row);
                     @endphp
 
-                    <div class="data-grid-card" wire:key="card-{{ $key }}">
-                        @if ($hasActionColumn)
+                    <div class="data-grid-card" wire:key="card-{{ $key }}" @if ($reordering) wire:sort:item="{{ $key }}" @endif>
+                        @if ($reordering)
+                            @include('livewire.data-grid.drag-handle')
+                        @elseif ($hasActionColumn)
                             @include('livewire.data-grid.row-actions')
                         @endif
 
@@ -251,9 +273,11 @@
             <table class="data-grid-table">
                 <thead>
                     <tr>
-                        @if ($hasActionColumn)
+                        @if ($showsActionColumn)
                             <th scope="col" class="data-grid-action-column">
-                                @if ($hasBulkActions)
+                                @if ($reordering)
+                                    <span class="sr-only">Reorder</span>
+                                @elseif ($hasBulkActions)
                                     @include('livewire.data-grid.page-checkbox', ['hideLabel' => true])
                                 @else
                                     <span class="sr-only">Actions</span>
@@ -265,7 +289,7 @@
                             @php $sortPosition = array_key_exists($column->key, $sortPositions) ? $sortPositions[$column->key] + 1 : null; @endphp
 
                             <th scope="col" @if ($sortPosition === 1) aria-sort="{{ ($sorts[$column->key] ?? null) === 'desc' ? 'descending' : 'ascending' }}" @endif @class(['data-grid-sorted' => $sortPosition !== null])>
-                                @if ($column->isSortable())
+                                @if ($column->isSortable() && ! $reordering)
                                     @include('livewire.data-grid.sort-button')
                                 @else
                                     {{ $column->label }}
@@ -274,17 +298,17 @@
                         @endforeach
                     </tr>
                 </thead>
-                <tbody>
+                <tbody wire:key="rows-{{ $reordering ? 'reorder' : 'view' }}" @if ($reordering) wire:sort="moveRow" @endif>
                     @forelse ($rows as $row)
                         @php
                             $key = $rowKey($row);
                             $label = $rowLabel($row);
                         @endphp
 
-                        <tr wire:key="row-{{ $key }}">
-                            @if ($hasActionColumn)
+                        <tr wire:key="row-{{ $key }}" @if ($reordering) wire:sort:item="{{ $key }}" @endif>
+                            @if ($showsActionColumn)
                                 <td class="data-grid-action-column">
-                                    @include('livewire.data-grid.row-actions')
+                                    @include($reordering ? 'livewire.data-grid.drag-handle' : 'livewire.data-grid.row-actions')
                                 </td>
                             @endif
 
@@ -300,7 +324,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="{{ count($columns) + ($hasActionColumn ? 1 : 0) }}" class="data-grid-empty">{{ $emptyText }}</td>
+                            <td colspan="{{ count($columns) + ($showsActionColumn ? 1 : 0) }}" class="data-grid-empty">{{ $emptyText }}</td>
                         </tr>
                     @endforelse
                 </tbody>

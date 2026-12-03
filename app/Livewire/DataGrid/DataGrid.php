@@ -6,6 +6,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
@@ -22,6 +23,7 @@ use Livewire\WithPagination;
  * - filters(): optional filters, shown in a search popup (see Filter).
  * - actions(): optional row, bulk and link actions (see Action).
  * - cardFormat(): optional Blade view for one row as a card. It adds a grid view (cards) beside the list view (table).
+ * - reorderColumn(): optional number column holding the saved order. It adds a Reorder mode with drag handles.
  * - authorizeAccess(): who may use the grid. It runs on every request, because
  *   Livewire updates do not pass through the page route's middleware.
  *
@@ -117,6 +119,15 @@ abstract class DataGrid extends Component
     #[Locked]
     public string $layout = '';
 
+    /**
+     * Whether reorder mode is on (see reorderColumn()).
+     */
+    #[Locked]
+    public bool $reordering = false;
+
+    /** The most rows reorder mode shows at once. */
+    public const int MaxReorderRows = 500;
+
     abstract protected function query(): EloquentBuilder|QueryBuilder;
 
     /**
@@ -170,6 +181,28 @@ abstract class DataGrid extends Component
      * $shows, a closure telling whether a column is shown (so cards can leave out hidden columns):
      * `@if ($shows('location')) ... @endif`.
      */
+    /**
+     * The number column that holds the rows' saved order, e.g. "sort_order". When a grid names one, it offers
+     * a Reorder button: people drag rows (or cards) into place, and each drop is saved at once.
+     */
+    protected function reorderColumn(): ?string
+    {
+        return null;
+    }
+
+    /**
+     * Whether the current user may reorder rows (only asked when reorderColumn() is set).
+     */
+    protected function canReorder(): bool
+    {
+        return true;
+    }
+
+    /**
+     * Runs inside the save transaction after a drag, e.g. to renumber related rows.
+     */
+    protected function reorderSaved(): void {}
+
     protected function cardFormat(): ?string
     {
         return null;
@@ -289,9 +322,77 @@ abstract class DataGrid extends Component
      * its direction and moves to the front; a new one is added at the front, ascending. The other
      * columns keep their order and direction behind it.
      */
+    /**
+     * Start reorder mode: every row matching the current filters on one page, in saved order, with drag handles.
+     */
+    public function startReorder(): void
+    {
+        $this->authorizeReorderRows();
+
+        if ($this->filteredQuery()->count() > self::MaxReorderRows) {
+            $this->actionResult = ['tone' => 'danger', 'text' => 'There are too many rows to reorder at once (more than '.self::MaxReorderRows.'). Search to narrow them down first.'];
+
+            return;
+        }
+
+        $this->reordering = true;
+        $this->selected = [];
+        $this->actionResult = null;
+    }
+
+    public function stopReorder(): void
+    {
+        $this->reordering = false;
+    }
+
+    /**
+     * Save a drag: move the row with this key to this position (0 = first) among the rows shown in reorder mode.
+     *
+     * The key is looked up in the grid's own query and filters, never trusted from the browser. The rows keep the
+     * order values they already hold, handed out in the new order, so rows outside the filter keep their places.
+     * If those values have blanks or repeats, the rows are numbered 1, 2, 3, ... instead.
+     */
+    public function moveRow(string $key, int $position): void
+    {
+        abort_unless($this->reordering, 404);
+        $this->authorizeReorderRows();
+
+        $orderColumn = Str::afterLast($this->reorderColumn(), '.');
+        $rows = $this->orderedForReorder($this->filteredQuery())->limit(self::MaxReorderRows + 1)->get();
+        $keys = $rows->map(fn (mixed $row): string => $this->rowKey($row))->values()->all();
+
+        if (! in_array($key, $keys, true) || count($keys) > self::MaxReorderRows) {
+            $this->actionResult = ['tone' => 'danger', 'text' => 'The order could not be saved because the list changed. Please try again.'];
+
+            return;
+        }
+
+        $current = $rows->mapWithKeys(fn (mixed $row): array => [$this->rowKey($row) => data_get($row, $orderColumn)])->all();
+        $values = array_values($current);
+
+        if (in_array(null, $values, true) || count(array_unique($values)) !== count($values)) {
+            $values = range(1, count($values));
+        } else {
+            sort($values);
+        }
+
+        $newOrder = array_values(array_diff($keys, [$key]));
+        array_splice($newOrder, max(0, min($position, count($newOrder))), 0, [$key]);
+
+        DB::transaction(function () use ($newOrder, $values, $current): void {
+            foreach ($newOrder as $index => $rowKey) {
+                if ($current[$rowKey] != $values[$index]) {
+                    $this->query()->where($this->keyColumn(), $rowKey)->update([$this->reorderColumn() => $values[$index]]);
+                }
+            }
+
+            $this->reorderSaved();
+        });
+    }
+
     public function sortBy(string $key): void
     {
-        if ($this->sortableColumn($key) === null) {
+        if ($this->reordering || $this->sortableColumn($key) === null) {
             return;
         }
 
@@ -378,13 +479,16 @@ abstract class DataGrid extends Component
     public function render(): View
     {
         $query = $this->filteredQuery();
-        $sorts = $this->currentSorts();
+        $sorts = $this->reordering ? [] : $this->currentSorts();
 
         foreach ($sorts as $key => $direction) {
             $this->sortableColumn($key)?->applySort($query, $direction);
         }
 
-        $rows = $query->paginate($this->rowsPerPage());
+        // While reordering, every matching row is on one page, in its saved order.
+        $rows = $this->reordering
+            ? $this->orderedForReorder($query)->paginate(self::MaxReorderRows, ['*'], 'reorder', 1)
+            : $query->paginate($this->rowsPerPage());
         $this->rowsLoaded($rows->getCollection());
 
         $actions = collect($this->actions())->filter(fn (Action $action): bool => $action->isAllowed());
@@ -401,6 +505,8 @@ abstract class DataGrid extends Component
             'currentLayout' => $this->currentLayout(),
             'cardFormat' => $this->cardFormat(),
             'shows' => fn (string $key): bool => ! in_array($key, $hiddenColumns, true),
+            'canReorder' => $this->canReorderRows(),
+            'reordering' => $this->reordering,
             'filters' => $this->filters(),
             'notices' => $this->notices(),
             'emptyText' => $this->emptyText(),
@@ -452,6 +558,25 @@ abstract class DataGrid extends Component
      *
      * @return Collection<int, mixed>
      */
+    private function canReorderRows(): bool
+    {
+        return $this->reorderColumn() !== null && $this->canReorder();
+    }
+
+    private function authorizeReorderRows(): void
+    {
+        abort_if($this->reorderColumn() === null, 404);
+        abort_unless($this->canReorder(), 403);
+    }
+
+    /**
+     * The query in saved order: the order column, then the key so ties always come out the same way.
+     */
+    private function orderedForReorder(EloquentBuilder|QueryBuilder $query): EloquentBuilder|QueryBuilder
+    {
+        return $query->orderBy($this->reorderColumn())->orderBy($this->keyColumn());
+    }
+
     private function rowsForAction(Action $action, ?string $rowKey): Collection
     {
         $query = $this->filteredQuery();

@@ -205,6 +205,13 @@ test('a grid without a card format only offers the list view', function () {
         ->assertNotFound();
 });
 
+test('a grid without an order column offers no reorder mode', function () {
+    Livewire::test(UsersByJoinDateGrid::class)
+        ->assertDontSeeHtml('wire:click="startReorder"')
+        ->call('startReorder')
+        ->assertNotFound();
+});
+
 test('a grid can list rows from a plain query builder', function () {
     User::factory()->create(['first_name' => 'Bea']);
     User::factory()->create(['first_name' => 'Abe']);
