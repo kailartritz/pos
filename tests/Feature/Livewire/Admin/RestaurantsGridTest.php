@@ -57,6 +57,23 @@ test('filters in the url are applied when the page opens', function () {
         ->assertViewHas('hasActiveFilters', true);
 });
 
+test('the created by filter keeps restaurants from any of the chosen users and shows their names', function () {
+    $ada = User::factory()->create(['first_name' => 'Ada', 'last_name' => 'Lovelace']);
+    $grace = User::factory()->create(['first_name' => 'Grace', 'last_name' => 'Hopper']);
+    Restaurant::factory()->for($ada, 'createdBy')->create(['name' => 'Ada Diner']);
+    Restaurant::factory()->for($grace, 'createdBy')->create(['name' => 'Grace Grill']);
+    Restaurant::factory()->create(['name' => 'Other Cafe']);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->set('filterInputs', ['created_by' => [$ada->id, $grace->id, '', ['nested']]])
+        ->call('applyFilters')
+        ->assertSet('filterValues', ['created_by' => [$ada->id, $grace->id]])
+        ->assertSee(['Ada Diner', 'Grace Grill'])
+        ->assertDontSee('Other Cafe')
+        ->assertSee('Ada Lovelace ('.$ada->email.')');
+});
+
 test('filter values the filter does not offer are ignored', function () {
     Restaurant::factory()->create(['name' => 'Pending Place']);
 

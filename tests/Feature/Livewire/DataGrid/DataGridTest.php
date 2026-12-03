@@ -74,6 +74,13 @@ class UsersWithActionsGrid extends DataGrid
                     return 'Renamed '.$users->count().'.';
                 }),
 
+            Action::bulk('assign', 'Assign')
+                ->fields([
+                    ActionField::selectSearch('mentor', 'Mentor', 'users')->rules(['required', 'string']),
+                    ActionField::selectSearch('colors', 'Colors', ['red' => 'Red', 'blue' => 'Blue'])->multiple(),
+                ])
+                ->handle(fn (Collection $users, array $input): string => 'Assigned '.User::find($input['mentor'])->first_name.' with '.implode(', ', $input['colors'] ?? []).'.'),
+
             Action::bulk('forbidden', 'Forbidden thing')
                 ->authorize(fn (): bool => false)
                 ->handle(fn (): string => 'Should never run.'),
@@ -124,6 +131,42 @@ test('an action with fields validates them in its popup before running', functio
         ->assertSet('openAction', null);
 
     expect($user->refresh()->first_name)->toBe('New');
+});
+
+test('select search fields only accept values their list offers', function () {
+    $admin = User::factory()->create(['system_admin' => true]);
+    $mentor = User::factory()->create(['first_name' => 'Mentor']);
+
+    $grid = Livewire::actingAs($admin)
+        ->test(UsersWithActionsGrid::class)
+        ->set('selected', [$admin->id])
+        ->call('runAction', 'assign')
+        ->assertSet('actionInputs', ['mentor' => null, 'colors' => []])
+        ->set('actionInputs.mentor', 'not-a-user')
+        ->set('actionInputs.colors', ['red', 'green'])
+        ->call('confirmAction')
+        ->assertHasErrors(['actionInputs.mentor', 'actionInputs.colors'])
+        ->assertDontSee('Assigned');
+
+    $grid->set('actionInputs.mentor', $mentor->id)
+        ->set('actionInputs.colors', ['red', 'blue'])
+        ->call('confirmAction')
+        ->assertHasNoErrors()
+        ->assertSee('Assigned Mentor with red, blue.');
+});
+
+test('a lookup field refuses users who may not use the lookup', function () {
+    $user = User::factory()->create();
+    $mentor = User::factory()->create();
+
+    Livewire::actingAs($user)
+        ->test(UsersWithActionsGrid::class)
+        ->set('selected', [$user->id])
+        ->call('runAction', 'assign')
+        ->set('actionInputs.mentor', $mentor->id)
+        ->call('confirmAction')
+        ->assertHasErrors(['actionInputs.mentor'])
+        ->assertDontSee('Assigned');
 });
 
 test('an action the user may not use is hidden and refused', function () {

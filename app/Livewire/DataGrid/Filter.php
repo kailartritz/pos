@@ -8,7 +8,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Carbon;
 
 /**
- * One filter of a data grid: a text search, a select list, or a date range.
+ * One filter of a data grid: a text search, a select list, a searchable select, or a date range.
  *
  * Values arrive from the browser (and the URL), so every value is cleaned up by normalize()
  * before it reaches a query. Anything that isn't a valid value for the filter is ignored.
@@ -21,12 +21,18 @@ class Filter
 
     public const string TypeDateRange = 'date_range';
 
+    public const string TypeSelectSearch = 'select_search';
+
     private string $column;
 
     /** @var array<string, string> */
     private array $options = [];
 
     private ?Closure $apply = null;
+
+    private ?string $lookup = null;
+
+    private bool $multiple = false;
 
     private function __construct(
         public readonly string $type,
@@ -58,6 +64,25 @@ class Filter
     }
 
     /**
+     * Rows whose column equals a value picked from a searchable list: a lookup's name
+     * (config/lookups.php), searched on the server, or a fixed list of options. Add ->multiple() to pick several.
+     *
+     * @param  string|array<string, string>  $source  lookup name, or value => label
+     */
+    public static function selectSearch(string $key, string $label, string|array $source): self
+    {
+        $filter = new self(self::TypeSelectSearch, $key, $label);
+
+        if (is_string($source)) {
+            $filter->lookup = $source;
+        } else {
+            $filter->options = $source;
+        }
+
+        return $filter;
+    }
+
+    /**
      * Rows whose date column falls between "from" and "to" (either may be left empty).
      */
     public static function dateRange(string $key, string $label): self
@@ -71,6 +96,16 @@ class Filter
     public function column(string $column): self
     {
         $this->column = $column;
+
+        return $this;
+    }
+
+    /**
+     * Let a select search pick several values (rows matching any of them are kept).
+     */
+    public function multiple(): self
+    {
+        $this->multiple = true;
 
         return $this;
     }
@@ -96,11 +131,22 @@ class Filter
         return $this->options;
     }
 
+    public function lookup(): ?string
+    {
+        return $this->lookup;
+    }
+
+    public function isMultiple(): bool
+    {
+        return $this->multiple;
+    }
+
     /**
      * The usable value for this filter, or null when the filter should not apply.
      * A date range becomes ['from' => ?string, 'to' => ?string] with at least one date set.
+     * A multiple select search becomes a list of values.
      *
-     * @return string|array{from: ?string, to: ?string}|null
+     * @return string|array{from: ?string, to: ?string}|list<string>|null
      */
     public function normalize(mixed $value): string|array|null
     {
@@ -108,6 +154,7 @@ class Filter
             self::TypeText => is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : null,
             self::TypeSelect => is_scalar($value) && array_key_exists((string) $value, $this->options) ? (string) $value : null,
             self::TypeDateRange => $this->normalizeDateRange($value),
+            self::TypeSelectSearch => $this->normalizeSelectSearch($value),
         };
     }
 
@@ -131,7 +178,32 @@ class Filter
             self::TypeDateRange => $query
                 ->when($value['from'], fn ($query, string $from) => $query->whereDate($this->column, '>=', $from))
                 ->when($value['to'], fn ($query, string $to) => $query->whereDate($this->column, '<=', $to)),
+            self::TypeSelectSearch => is_array($value) ? $query->whereIn($this->column, $value) : $query->where($this->column, $value),
         };
+    }
+
+    /**
+     * A value (or, for multiple, a list of up to 100 values) that is a plain string. With fixed options,
+     * only option keys count. Lookup values are not checked against the lookup here: the grid's own
+     * query() already limits the rows, so an unknown value just matches nothing.
+     *
+     * @return string|list<string>|null
+     */
+    private function normalizeSelectSearch(mixed $value): string|array|null
+    {
+        $values = collect(is_array($value) ? $value : [$value])
+            ->filter(fn (mixed $item): bool => (is_string($item) || is_int($item)) && trim((string) $item) !== '')
+            ->map(fn (string|int $item): string => (string) $item)
+            ->when($this->lookup === null, fn ($values) => $values->filter(fn (string $item): bool => array_key_exists($item, $this->options)))
+            ->unique()
+            ->take(100)
+            ->values();
+
+        if ($values->isEmpty()) {
+            return null;
+        }
+
+        return $this->multiple ? $values->all() : $values->first();
     }
 
     /**

@@ -87,6 +87,17 @@
                         @case(Filter::TypeSelect)
                             <x-field :name="$fieldName" :label="$filter->label" :options="$filter->options()" placeholder-option="All" wire:model="filterInputs.{{ $filter->key }}" />
                             @break
+                        @case(Filter::TypeSelectSearch)
+                            <x-select-search
+                                :name="$fieldName"
+                                :label="$filter->label"
+                                :lookup="$filter->lookup()"
+                                :options="$filter->lookup() === null ? $filter->options() : null"
+                                :multiple="$filter->isMultiple()"
+                                :value="$filterInputs[$filter->key] ?? null"
+                                wire:model="filterInputs.{{ $filter->key }}"
+                            />
+                            @break
                         @case(Filter::TypeDateRange)
                             <div class="data-grid-form-range">
                                 <x-field :name="$fieldName.'-from'" :label="$filter->label.' from'" type="date" wire:model="filterInputs.{{ $filter->key }}.from" />
@@ -118,6 +129,18 @@
                     @foreach ($popupAction->popupFields() as $field)
                         @if ($field->type === ActionField::TypeSelect)
                             <x-field :name="'actionInputs.'.$field->key" :label="$field->label" :options="$field->options()" wire:model="actionInputs.{{ $field->key }}" />
+                        @elseif ($field->type === ActionField::TypeSelectSearch)
+                            {{-- Keyed by the open action, so each opening starts from that action's values. --}}
+                            <x-select-search
+                                :name="'actionInputs.'.$field->key"
+                                :label="$field->label"
+                                :lookup="$field->lookup()"
+                                :options="$field->lookup() === null ? $field->options() : null"
+                                :multiple="$field->isMultiple()"
+                                :value="$actionInputs[$field->key] ?? null"
+                                wire:model="actionInputs.{{ $field->key }}"
+                                wire:key="action-{{ $popupAction->key }}-{{ $openActionRow }}-{{ $field->key }}"
+                            />
                         @else
                             <x-field :name="'actionInputs.'.$field->key" :label="$field->label" wire:model="actionInputs.{{ $field->key }}" />
                         @endif
