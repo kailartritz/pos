@@ -1,5 +1,6 @@
 @use('App\Livewire\DataGrid\Action')
 @use('App\Livewire\DataGrid\ActionField')
+@use('App\Livewire\DataGrid\DataGrid')
 @use('App\Livewire\DataGrid\Filter')
 @use('Illuminate\Support\Js')
 
@@ -46,38 +47,53 @@
             </div>
         @endif
 
-        {{-- Like the Class of X tables: the row count, a drop-down to jump to any page, and a box to type how many rows a page shows. --}}
-        @if ($rows->total() > 0)
+        {{-- The grid/list switch (when the grid has cards), then, like the Class of X tables: the row count, a drop-down to jump to any page, and a box to type how many rows a page shows. --}}
+        @if ($rows->total() > 0 || count($layouts) > 1)
             <div class="data-grid-paging">
-                <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
-
-                @if ($rows->hasPages())
-                    <x-field
-                        :name="$gridId.'-page-select'"
-                        label="Page"
-                        hide-label
-                        size="sm"
-                        :options="collect(range(1, $rows->lastPage()))->mapWithKeys(fn (int $page) => [$page => 'Page '.$page])->all()"
-                        :placeholder-option="null"
-                        :value="$rows->currentPage()"
-                        wire:key="page-select-{{ $rows->currentPage() }}-{{ $rows->lastPage() }}"
-                        wire:change="gotoPage($event.target.value)"
-                    />
+                @if (count($layouts) > 1)
+                    <div class="data-grid-layout-toggle" role="group" aria-label="View">
+                        @foreach ($layouts as $layoutOption)
+                            <button
+                                type="button"
+                                @class(['data-grid-layout-option', 'data-grid-layout-option-active' => $layoutOption === $currentLayout])
+                                aria-pressed="{{ $layoutOption === $currentLayout ? 'true' : 'false' }}"
+                                wire:click="showLayout({{ Js::from($layoutOption) }})"
+                            >{{ ucfirst($layoutOption) }}</button>
+                        @endforeach
+                    </div>
                 @endif
 
-                {{-- Applies when the box loses focus or Enter is pressed. --}}
-                <x-field
-                    :name="$gridId.'-per-page'"
-                    label="Rows per page"
-                    hide-label
-                    size="sm"
-                    type="number"
-                    min="1"
-                    :max="$maxPerPage"
-                    class="data-grid-per-page"
-                    wire:model.change.live="perPage"
-                />
-                <span class="data-grid-summary">per page</span>
+                @if ($rows->total() > 0)
+                    <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
+
+                    @if ($rows->hasPages())
+                        <x-field
+                            :name="$gridId.'-page-select'"
+                            label="Page"
+                            hide-label
+                            size="sm"
+                            :options="collect(range(1, $rows->lastPage()))->mapWithKeys(fn (int $page) => [$page => 'Page '.$page])->all()"
+                            :placeholder-option="null"
+                            :value="$rows->currentPage()"
+                            wire:key="page-select-{{ $rows->currentPage() }}-{{ $rows->lastPage() }}"
+                            wire:change="gotoPage($event.target.value)"
+                        />
+                    @endif
+
+                    {{-- Applies when the box loses focus or Enter is pressed. --}}
+                    <x-field
+                        :name="$gridId.'-per-page'"
+                        label="Rows per page"
+                        hide-label
+                        size="sm"
+                        type="number"
+                        min="1"
+                        :max="$maxPerPage"
+                        class="data-grid-per-page"
+                        wire:model.change.live="perPage"
+                    />
+                    <span class="data-grid-summary">per page</span>
+                @endif
             </div>
         @endif
     </div>
@@ -189,107 +205,106 @@
         </x-modal>
     @endif
 
-    <x-card :padded="false" class="data-grid-frame">
-        <table class="data-grid-table">
-            <thead>
-                <tr>
-                    @if ($hasActionColumn)
-                        @if ($hasBulkActions)
-                            {{-- Checks or unchecks every row on this page, keeping rows checked on other pages. --}}
-                            <th scope="col" class="data-grid-action-column" wire:key="page-{{ md5(implode(',', $pageKeys)) }}" x-data="{ pageKeys: {{ Js::from($pageKeys) }} }">
-                                <x-checkbox
-                                    :name="$gridId.'-page'"
-                                    label="Select this page"
-                                    hide-label
-                                    :checked="false"
-                                    :disabled="$pageKeys === []"
-                                    x-bind:checked="pageKeys.length > 0 && pageKeys.every(key => $wire.selected.includes(key))"
-                                    x-on:change="$wire.selected = $event.target.checked ? [...new Set([...$wire.selected, ...pageKeys])] : $wire.selected.filter(key => ! pageKeys.includes(key))"
-                                />
-                            </th>
-                        @else
-                            <th scope="col" class="data-grid-action-column"><span class="sr-only">Actions</span></th>
-                        @endif
-                    @endif
+    @if ($currentLayout === DataGrid::LayoutGrid)
+        {{-- Grid view: each row is a card drawn by the grid's cardFormat() view. Cards have no headers, so sorting and checking the page sit in a bar above them. --}}
+        @if ($hasBulkActions || collect($columns)->contains(fn ($column) => $column->isSortable()))
+            <div class="data-grid-card-bar">
+                @if ($hasBulkActions)
+                    @include('livewire.data-grid.page-checkbox', ['hideLabel' => false])
+                @endif
 
+                <div class="data-grid-card-sorts">
+                    <span class="data-grid-summary">Sort by</span>
                     @foreach ($columns as $column)
-                        @php
-                            $sortDirection = $sorts[$column->key] ?? null;
-                            $sortPosition = array_key_exists($column->key, $sortPositions) ? $sortPositions[$column->key] + 1 : null;
-                        @endphp
-
-                        {{-- A sorted column shows its place in the sort order (1 = sorted first) and its direction. --}}
-                        <th scope="col" @if ($sortPosition === 1) aria-sort="{{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}" @endif @class(['data-grid-sorted' => $sortPosition !== null])>
-                            @if ($column->isSortable())
-                                <button type="button" class="data-grid-sort" wire:click="sortBy({{ Js::from($column->key) }})">
-                                    {{ $column->label }}
-                                    @if ($sortPosition !== null)
-                                        <span class="data-grid-sort-icon">
-                                            <span class="sr-only">sorted {{ $sortDirection === 'desc' ? 'descending' : 'ascending' }}, sort</span>
-                                            {{ $sortPosition }}
-                                            <span aria-hidden="true">{{ $sortDirection === 'desc' ? '▼' : '▲' }}</span>
-                                        </span>
-                                    @else
-                                        <span class="data-grid-sort-icon" aria-hidden="true">↕</span>
-                                    @endif
-                                </button>
-                            @else
-                                {{ $column->label }}
-                            @endif
-                        </th>
+                        @if ($column->isSortable())
+                            @include('livewire.data-grid.sort-button')
+                        @endif
                     @endforeach
-                </tr>
-            </thead>
-            <tbody>
-                @forelse ($rows as $row)
+                </div>
+            </div>
+        @endif
+
+        @if ($rows->isEmpty())
+            <x-card>
+                <p class="data-grid-empty">{{ $emptyText }}</p>
+            </x-card>
+        @else
+            <div class="data-grid-cards">
+                @foreach ($rows as $row)
                     @php
                         $key = $rowKey($row);
                         $label = $rowLabel($row);
                     @endphp
 
-                    <tr wire:key="row-{{ $key }}">
+                    <div class="data-grid-card" wire:key="card-{{ $key }}">
                         @if ($hasActionColumn)
-                            <td class="data-grid-action-column">
-                                <div class="data-grid-row-actions">
-                                    @if ($hasBulkActions)
-                                        <x-checkbox :name="$gridId.'-selected[]'" :value="$key" :label="'Select '.$label" hide-label :checked="false" wire:model="selected" />
-                                    @endif
+                            @include('livewire.data-grid.row-actions')
+                        @endif
 
-                                    @foreach ($rowActions as $action)
-                                        @continue(! $action->isVisibleFor($row))
-
-                                        @if ($action->scope === Action::ScopeLink)
-                                            @if ($action->iconName())
-                                                <x-icon-button :icon="$action->iconName()" :label="$action->label.' '.$label" :href="$action->urlFor($row)" />
-                                            @else
-                                                <x-link :href="$action->urlFor($row)">{{ $action->label }}</x-link>
-                                            @endif
-                                        @elseif ($action->iconName())
-                                            <x-icon-button :icon="$action->iconName()" :label="$action->label.' '.$label" wire:click="runAction({{ Js::from($action->key) }}, {{ Js::from($key) }})" />
-                                        @else
-                                            <x-button size="sm" type="button" wire:click="runAction({{ Js::from($action->key) }}, {{ Js::from($key) }})">{{ $action->label }}</x-button>
-                                        @endif
-                                    @endforeach
-                                </div>
-                            </td>
+                        @include($cardFormat, ['row' => $row, 'shows' => $shows])
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    @else
+        <x-card :padded="false" class="data-grid-frame">
+            <table class="data-grid-table">
+                <thead>
+                    <tr>
+                        @if ($hasActionColumn)
+                            <th scope="col" class="data-grid-action-column">
+                                @if ($hasBulkActions)
+                                    @include('livewire.data-grid.page-checkbox', ['hideLabel' => true])
+                                @else
+                                    <span class="sr-only">Actions</span>
+                                @endif
+                            </th>
                         @endif
 
                         @foreach ($columns as $column)
-                            <td>
-                                @if ($column->cellView())
-                                    @include($column->cellView(), ['row' => $row])
+                            @php $sortPosition = array_key_exists($column->key, $sortPositions) ? $sortPositions[$column->key] + 1 : null; @endphp
+
+                            <th scope="col" @if ($sortPosition === 1) aria-sort="{{ ($sorts[$column->key] ?? null) === 'desc' ? 'descending' : 'ascending' }}" @endif @class(['data-grid-sorted' => $sortPosition !== null])>
+                                @if ($column->isSortable())
+                                    @include('livewire.data-grid.sort-button')
                                 @else
-                                    {{ $column->cellText($row) }}
+                                    {{ $column->label }}
                                 @endif
-                            </td>
+                            </th>
                         @endforeach
                     </tr>
-                @empty
-                    <tr>
-                        <td colspan="{{ count($columns) + ($hasActionColumn ? 1 : 0) }}" class="data-grid-empty">{{ $emptyText }}</td>
-                    </tr>
-                @endforelse
-            </tbody>
-        </table>
-    </x-card>
+                </thead>
+                <tbody>
+                    @forelse ($rows as $row)
+                        @php
+                            $key = $rowKey($row);
+                            $label = $rowLabel($row);
+                        @endphp
+
+                        <tr wire:key="row-{{ $key }}">
+                            @if ($hasActionColumn)
+                                <td class="data-grid-action-column">
+                                    @include('livewire.data-grid.row-actions')
+                                </td>
+                            @endif
+
+                            @foreach ($columns as $column)
+                                <td>
+                                    @if ($column->cellView())
+                                        @include($column->cellView(), ['row' => $row])
+                                    @else
+                                        {{ $column->cellText($row) }}
+                                    @endif
+                                </td>
+                            @endforeach
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="{{ count($columns) + ($hasActionColumn ? 1 : 0) }}" class="data-grid-empty">{{ $emptyText }}</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </x-card>
+    @endif
 </div>

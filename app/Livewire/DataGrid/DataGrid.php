@@ -21,6 +21,7 @@ use Livewire\WithPagination;
  * - columns(): what each row shows (see Column).
  * - filters(): optional filters, shown in a search popup (see Filter).
  * - actions(): optional row, bulk and link actions (see Action).
+ * - cardFormat(): optional Blade view for one row as a card. It adds a grid view (cards) beside the list view (table).
  * - authorizeAccess(): who may use the grid. It runs on every request, because
  *   Livewire updates do not pass through the page route's middleware.
  *
@@ -105,6 +106,17 @@ abstract class DataGrid extends Component
     #[Locked]
     public array $hiddenColumns = [];
 
+    public const string LayoutGrid = 'grid';
+
+    public const string LayoutList = 'list';
+
+    /**
+     * The view the user picked: LayoutGrid (cards) or LayoutList (table). Empty means the grid's default.
+     * Like hidden columns, it lasts only while the page is open.
+     */
+    #[Locked]
+    public string $layout = '';
+
     abstract protected function query(): EloquentBuilder|QueryBuilder;
 
     /**
@@ -152,6 +164,17 @@ abstract class DataGrid extends Component
      * The order used until someone clicks a column, in the same form as $sort, e.g. "-status,name".
      * Only sortable columns can be used.
      */
+    /**
+     * A Blade view that draws one row as a card. When a grid has one, it offers a grid view of cards
+     * beside the table (list) view, and opens in the grid view. The view receives the row as $row, and
+     * $shows, a closure telling whether a column is shown (so cards can leave out hidden columns):
+     * `@if ($shows('location')) ... @endif`.
+     */
+    protected function cardFormat(): ?string
+    {
+        return null;
+    }
+
     protected function defaultSort(): string
     {
         return '';
@@ -221,6 +244,16 @@ abstract class DataGrid extends Component
     /**
      * Show every column again.
      */
+    /**
+     * Switch between the grid view (cards) and the list view (table). Only grids with a cardFormat() have a grid view.
+     */
+    public function showLayout(string $layout): void
+    {
+        abort_unless(in_array($layout, $this->availableLayouts(), true), 404);
+
+        $this->layout = $layout;
+    }
+
     public function showAllColumns(): void
     {
         $this->hiddenColumns = [];
@@ -364,6 +397,10 @@ abstract class DataGrid extends Component
             'allColumns' => $this->columns(),
             'hiddenColumns' => $hiddenColumns,
             'columnsModalId' => $this->getId().'-columns',
+            'layouts' => $this->availableLayouts(),
+            'currentLayout' => $this->currentLayout(),
+            'cardFormat' => $this->cardFormat(),
+            'shows' => fn (string $key): bool => ! in_array($key, $hiddenColumns, true),
             'filters' => $this->filters(),
             'notices' => $this->notices(),
             'emptyText' => $this->emptyText(),
@@ -470,6 +507,24 @@ abstract class DataGrid extends Component
         abort_unless($action->isAllowed(), 403);
 
         return $action;
+    }
+
+    /**
+     * @return list<string> the grid view first when the grid has cards; the list view always
+     */
+    private function availableLayouts(): array
+    {
+        return $this->cardFormat() !== null ? [self::LayoutGrid, self::LayoutList] : [self::LayoutList];
+    }
+
+    /**
+     * The picked view if this grid offers it, otherwise the first one it offers.
+     */
+    private function currentLayout(): string
+    {
+        $layouts = $this->availableLayouts();
+
+        return in_array($this->layout, $layouts, true) ? $this->layout : $layouts[0];
     }
 
     private function actionModalId(): string

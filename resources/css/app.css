@@ -223,6 +223,103 @@ html:has(dialog[open]) {
         gap: 0.75rem;
     }
 
+    /* The grid/list switch: a pill whose picked option is filled in. */
+    .data-grid-layout-toggle {
+        display: inline-flex;
+        border-radius: 9999px;
+        background: color-mix(in srgb, var(--ink) 5%, var(--surface));
+        box-shadow: inset 0 0 0 1px var(--line);
+        padding: 2px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        line-height: 1;
+        white-space: nowrap;
+    }
+
+    .data-grid-layout-option {
+        border-radius: 9999px;
+        padding: 0.3rem 0.7rem;
+        color: var(--muted);
+        cursor: pointer;
+    }
+
+    .data-grid-layout-option:hover {
+        background: color-mix(in srgb, var(--ink) 10%, var(--surface));
+        color: var(--ink);
+    }
+
+    .data-grid-layout-option-active,
+    .data-grid-layout-option-active:hover {
+        background: var(--primary);
+        color: var(--on-primary);
+        box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
+    }
+
+    /* Grid view: the bar above the cards (check the page, sort), then the cards, wrapping and centered. */
+    .data-grid-card-bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem 1.25rem;
+    }
+
+    .data-grid-card-sorts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem 1rem;
+        font-size: 0.75rem;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--muted);
+    }
+
+    .data-grid-sort.data-grid-sorted {
+        color: var(--ink);
+    }
+
+    .data-grid-cards {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1.5rem;
+    }
+
+    .data-grid-card {
+        display: flex;
+        flex: 1 1 18rem;
+        flex-direction: column;
+        gap: 0.75rem;
+        max-width: 22rem;
+        border: 1px solid var(--line);
+        border-radius: 0.75rem;
+        background: var(--surface);
+        padding: 1.25rem;
+        font-size: 0.875rem;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+    }
+
+    /* For card views: a header row (e.g. logo and name), then label/value pairs. */
+    .data-grid-card-header {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        font-size: 1rem;
+    }
+
+    .data-grid-card-fields {
+        display: grid;
+        grid-template-columns: max-content 1fr;
+        align-items: center;
+        gap: 0.5rem 1rem;
+    }
+
+    .data-grid-card-fields dt {
+        color: var(--muted);
+    }
+
     .data-grid-cell-title {
         font-weight: 500;
     }

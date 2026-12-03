@@ -196,6 +196,15 @@ test('the last visible column cannot be hidden', function () {
         ->assertSet('hiddenColumns', []);
 });
 
+test('a grid without a card format only offers the list view', function () {
+    Livewire::test(UsersByJoinDateGrid::class)
+        ->assertViewHas('layouts', ['list'])
+        ->assertViewHas('currentLayout', 'list')
+        ->assertDontSeeHtml('data-grid-layout-toggle')
+        ->call('showLayout', 'grid')
+        ->assertNotFound();
+});
+
 test('a grid can list rows from a plain query builder', function () {
     User::factory()->create(['first_name' => 'Bea']);
     User::factory()->create(['first_name' => 'Abe']);

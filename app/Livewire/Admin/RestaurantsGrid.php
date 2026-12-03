@@ -99,6 +99,11 @@ class RestaurantsGrid extends DataGrid
         return 'No restaurants match your search.';
     }
 
+    protected function cardFormat(): string
+    {
+        return 'admin.restaurants.card';
+    }
+
     protected function rowLabel(mixed $row): string
     {
         return $row->name;

@@ -364,3 +364,40 @@ test('the restaurant name column and unknown columns cannot be hidden', function
         ->call('toggleColumn', $key)
         ->assertNotFound();
 })->with(['name', 'nope']);
+
+test('the grid opens as cards and switches to a table and back', function () {
+    Restaurant::factory()->create(['name' => 'Harbor House']);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertViewHas('layouts', ['grid', 'list'])
+        ->assertViewHas('currentLayout', 'grid')
+        ->assertSeeHtml('class="data-grid-card"')
+        ->assertDontSeeHtml('<table')
+        ->assertSee('Harbor House')
+        ->call('showLayout', 'list')
+        ->assertViewHas('currentLayout', 'list')
+        ->assertSeeHtml('<table')
+        ->assertDontSeeHtml('class="data-grid-card"')
+        ->assertSee('Harbor House')
+        ->call('showLayout', 'grid')
+        ->assertViewHas('currentLayout', 'grid');
+});
+
+test('cards leave out hidden columns', function () {
+    Restaurant::factory()->create(['name' => 'Harbor House', 'city' => 'Austin', 'state' => 'TX']);
+
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->assertSee('Austin, TX')
+        ->call('toggleColumn', 'location')
+        ->assertDontSee('Austin, TX')
+        ->assertSee('Harbor House');
+});
+
+test('an unknown view is refused', function () {
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->call('showLayout', 'cards')
+        ->assertNotFound();
+});
