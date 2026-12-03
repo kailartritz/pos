@@ -357,6 +357,100 @@ html:has(dialog[open]) {
     }
 }
 
+/*
+ * Tabs (resources/views/components/tabs.blade.php), like the Class of X tabs: a row of tabs on a line,
+ * the current one filled in, with a "More" menu for the tabs that don't fit.
+ */
+@layer components {
+    .tabs {
+        display: flex;
+        align-items: flex-end;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--line);
+    }
+
+    .tabs-list {
+        display: flex;
+        flex-wrap: nowrap;
+        gap: 0.5rem;
+        min-width: 0;
+        /* Clip sideways only, so the current tab can still overlap the line under the row. */
+        overflow-x: clip;
+    }
+
+    .tab {
+        display: block;
+        flex: none;
+        margin-bottom: -1px;
+        border: 1px solid var(--line);
+        border-bottom-color: transparent;
+        border-radius: 0.5rem 0.5rem 0 0;
+        background: var(--surface);
+        padding: 0.5rem 0.9rem;
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--muted);
+        white-space: nowrap;
+        cursor: pointer;
+        transition: color 0.15s;
+    }
+
+    .tab:hover {
+        color: var(--ink);
+    }
+
+    .tab[aria-current='page'] {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: var(--on-primary);
+        font-weight: 600;
+    }
+
+    .tab[hidden] {
+        display: none;
+    }
+
+    .tabs-more {
+        position: relative;
+        flex: none;
+    }
+
+    .tabs-more > summary {
+        list-style: none;
+    }
+
+    .tabs-more > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .tabs-more-menu {
+        position: absolute;
+        z-index: 20;
+        top: calc(100% + 0.25rem);
+        right: 0;
+        display: flex;
+        flex-direction: column;
+        min-width: 12rem;
+        border: 1px solid var(--line);
+        border-radius: 0.5rem;
+        background: var(--surface);
+        padding: 0.25rem;
+        box-shadow: 0 10px 25px -5px rgb(0 0 0 / 0.15);
+    }
+
+    .tabs-more-item {
+        border-radius: 0.25rem;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+        color: var(--ink);
+        white-space: nowrap;
+    }
+
+    .tabs-more-item:hover {
+        background: color-mix(in srgb, var(--ink) 8%, var(--surface));
+    }
+}
+
 /* Alpine shows these once it has started. */
 [x-cloak] {
     display: none !important;

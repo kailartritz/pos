@@ -11,9 +11,14 @@ This is a point-of-sale (POS) system.
 
 Every page must look the same. To keep it that way:
 
-- Build pages from the shared Blade components in `resources/views/components/` (`x-button` (primary / secondary / danger), `x-icon-button` (icon-only, e.g. pencil/x), `x-field`, `x-checkbox`, `x-card`, `x-page-header`, `x-form-section`, `x-badge`, `x-alert`, `x-link`, `x-back-link`, `x-nav-link`, `x-dropdown` + `x-dropdown-item` (small menus), `x-modal` (popups; open with `data-modal-open="id"`), `x-select-search` (searchable single or multiple select; see below), plus the layouts `x-app-layout` and `x-guest-layout`). Never hand-style a button, form field, or card inside a page.
+- Build pages from the shared Blade components in `resources/views/components/` (`x-button` (primary / secondary / danger), `x-icon-button` (icon-only, e.g. pencil/x), `x-field`, `x-checkbox`, `x-card`, `x-page-header`, `x-form-section`, `x-badge`, `x-alert`, `x-link`, `x-back-link`, `x-nav-link`, `x-dropdown` + `x-dropdown-item` (small menus), `x-modal` (popups; open with `data-modal-open="id"`), `x-select-search` (searchable single or multiple select; see below), `x-tabs` + `x-tab` (a row of page tabs; see below), plus the layouts `x-app-layout` and `x-guest-layout`). Never hand-style a button, form field, or card inside a page.
 - Use the color tokens defined in `resources/css/app.css` (`bg-canvas`, `bg-surface`, `text-ink`, `text-muted`, `border-line`, `bg-primary`, `text-danger`, `text-success`, `text-warning`, ...). Never write hex colors or `dark:` color overrides in a view; dark mode is handled by the tokens.
 - When a new visual pattern appears on a second page, turn it into a component instead of copying the markup.
+
+## Tabs
+
+- A page that splits into sections uses `x-tabs` holding one `x-tab href="..." :active="..."` per section (`active` marks the page you are on). Each tab is a real link, so tabs work without JavaScript.
+- Tabs fit the row like the Class of X tabs: the ones that don't fit move, in order, into a "More" menu, the current tab always stays in the row, and the row is laid out again whenever its width changes. Don't build tab rows or overflow menus by hand; style them in the `.tabs` classes in `resources/css/app.css`.
 
 ## Data grids (required)
 

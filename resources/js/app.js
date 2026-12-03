@@ -206,3 +206,81 @@ document.addEventListener('alpine:init', () => {
         },
     }));
 });
+
+/**
+ * Tabs (see resources/views/components/tabs.blade.php), like the Class of X tabs.
+ * Tabs that don't fit the row move into the "More" menu, keeping their order; the current tab always stays in
+ * the row. Widths are measured, not guessed, and the row is laid out again whenever its width changes.
+ */
+const layoutTabs = (nav) => {
+    const list = nav.querySelector('[data-tabs-list]');
+    const more = nav.querySelector('[data-tabs-more]');
+    const menu = nav.querySelector('[data-tabs-menu]');
+    const tabs = [...list.children].filter((element) => element.matches('.tab'));
+
+    // Start from every tab in the row, then measure.
+    tabs.forEach((tab) => {
+        tab.hidden = false;
+    });
+    menu.replaceChildren();
+    more.hidden = true;
+    more.open = false;
+
+    const gap = parseFloat(getComputedStyle(nav).columnGap) || 0;
+    const widths = tabs.map((tab) => tab.getBoundingClientRect().width);
+    const listGap = parseFloat(getComputedStyle(list).columnGap) || 0;
+    const allWidth = widths.reduce((total, width) => total + width, 0) + listGap * Math.max(0, tabs.length - 1);
+    const available = nav.clientWidth;
+
+    if (allWidth <= available) {
+        return;
+    }
+
+    more.hidden = false;
+    const budget = available - more.getBoundingClientRect().width - gap;
+    const current = tabs.findIndex((tab) => tab.getAttribute('aria-current') === 'page');
+    const kept = new Set();
+    let used = 0;
+
+    if (current !== -1) {
+        kept.add(current);
+        used = widths[current];
+    }
+
+    for (let index = 0; index < tabs.length; index++) {
+        if (index === current) {
+            continue;
+        }
+
+        const width = widths[index] + (kept.size > 0 ? listGap : 0);
+
+        if (used + width > budget) {
+            break;
+        }
+
+        kept.add(index);
+        used += width;
+    }
+
+    tabs.forEach((tab, index) => {
+        if (kept.has(index)) {
+            return;
+        }
+
+        tab.hidden = true;
+        const item = tab.cloneNode(true);
+        item.hidden = false;
+        item.className = 'tabs-more-item';
+        menu.append(item);
+    });
+};
+
+const tabsObserver = new ResizeObserver((entries) => entries.forEach((entry) => layoutTabs(entry.target)));
+
+document.querySelectorAll('[data-tabs]').forEach((nav) => {
+    layoutTabs(nav);
+    tabsObserver.observe(nav);
+});
+
+// Web fonts can change tab widths after the first layout.
+document.fonts?.ready.then(() => document.querySelectorAll('[data-tabs]').forEach(layoutTabs));
