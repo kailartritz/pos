@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 class Restaurant extends Model
@@ -54,6 +55,30 @@ class Restaurant extends Model
         return Attribute::get(fn (): ?string => $this->logo_path
             ? Storage::disk('public')->url($this->logo_path)
             : null);
+    }
+
+    /**
+     * Save the details from the restaurant form. A new logo replaces the current one,
+     * whose file is deleted once the restaurant is saved; no logo keeps the current one.
+     *
+     * @param  array{name: string, address: string, city: string, state: string, zip: string, website_url?: ?string}  $details
+     */
+    public function updateDetails(array $details, ?UploadedFile $logo): void
+    {
+        $this->fill($details);
+
+        $replacedLogoPath = null;
+
+        if ($logo !== null) {
+            $replacedLogoPath = $this->logo_path;
+            $this->logo_path = $logo->store('restaurants/logos', 'public');
+        }
+
+        $this->save();
+
+        if ($replacedLogoPath !== null) {
+            Storage::disk('public')->delete($replacedLogoPath);
+        }
     }
 
     public function isApproved(): bool

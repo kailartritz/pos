@@ -186,8 +186,8 @@ test('the dashboard links approved restaurants but not pending ones', function (
     $this->actingAs($owner)
         ->get(route('dashboard'))
         ->assertOk()
-        ->assertSee(route('restaurants.show', $approved))
-        ->assertDontSee(route('restaurants.show', $pending));
+        ->assertSee('href="'.route('restaurants.show', $approved).'"', false)
+        ->assertDontSee('href="'.route('restaurants.show', $pending).'"', false);
 });
 
 test('the owner can open their approved restaurant page', function () {
@@ -360,3 +360,74 @@ test('a normal user cannot edit restaurants through the admin pages', function (
 
     expect($restaurant->refresh()->name)->toBe('Harbor House');
 });
+
+test('the dashboard links each restaurant to its edit page, which shows the current values', function () {
+    $owner = User::factory()->create();
+    $restaurant = Restaurant::factory()->create(['created_by_id' => $owner->id, 'name' => 'Harbor House', 'city' => 'Austin']);
+
+    $this->actingAs($owner)
+        ->get(route('dashboard'))
+        ->assertSee(route('restaurants.edit', $restaurant));
+
+    $this->actingAs($owner)
+        ->get(route('restaurants.edit', $restaurant))
+        ->assertOk()
+        ->assertSee('value="Harbor House"', false)
+        ->assertSee('value="Austin"', false);
+});
+
+test('the owner can edit their restaurant and it keeps its status', function (bool $isApproved, string $status) {
+    Storage::fake('public');
+    Storage::disk('public')->put('restaurants/logos/old.png', 'old');
+    $owner = User::factory()->create();
+    $restaurant = Restaurant::factory()->when($isApproved, fn ($factory) => $factory->approved())->create([
+        'created_by_id' => $owner->id,
+        'logo_path' => 'restaurants/logos/old.png',
+    ]);
+
+    $this->actingAs($owner)
+        ->put(route('restaurants.update', $restaurant), [
+            'name' => 'Renamed Grill',
+            'address' => '5 New Street',
+            'city' => 'Dallas',
+            'state' => 'TX',
+            'zip' => '75201',
+            'logo' => UploadedFile::fake()->image('new.png'),
+        ])
+        ->assertRedirect(route('dashboard'));
+
+    $restaurant->refresh();
+
+    expect($restaurant->name)->toBe('Renamed Grill')
+        ->and($restaurant->city)->toBe('Dallas')
+        ->and($restaurant->status)->toBe($status);
+    Storage::disk('public')->assertExists($restaurant->logo_path);
+    Storage::disk('public')->assertMissing('restaurants/logos/old.png');
+})->with([
+    'pending' => [false, 'P'],
+    'approved' => [true, 'A'],
+]);
+
+test('a user who is not the owner gets not found for editing a restaurant', function (bool $isSystemAdmin) {
+    $otherUser = User::factory()->create(['system_admin' => $isSystemAdmin]);
+    $restaurant = Restaurant::factory()->create(['name' => 'Harbor House']);
+
+    $this->actingAs($otherUser)
+        ->get(route('restaurants.edit', $restaurant))
+        ->assertNotFound();
+
+    $this->actingAs($otherUser)
+        ->put(route('restaurants.update', $restaurant), [
+            'name' => 'Hijacked',
+            'address' => '5 New Street',
+            'city' => 'Dallas',
+            'state' => 'TX',
+            'zip' => '75201',
+        ])
+        ->assertNotFound();
+
+    expect($restaurant->refresh()->name)->toBe('Harbor House');
+})->with([
+    'another owner' => false,
+    'the system admin' => true,
+]);

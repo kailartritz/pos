@@ -19,8 +19,11 @@
     // In the grid view the sort buttons live in the Columns popup, so it is offered whenever there is something to hide or sort.
     $sortsInColumnsPopup = $currentLayout === DataGrid::LayoutGrid && ! $reordering && collect($allColumns)->contains(fn ($column) => $column->isSortable());
     $hasColumnsPopup = $hasHideableColumns || $sortsInColumnsPopup;
-    // Search, Columns, Reorder and the bulk actions, in toolbar order: each runs a method ("click") or opens a popup ("modal").
+    // Toolbar links, Search, Columns, Reorder and the bulk actions, in toolbar order: each opens a page ("href"), runs a method ("click") or opens a popup ("modal").
     $toolbarButtons = [];
+    foreach ($toolbarLinks as $action) {
+        $toolbarButtons[] = ['label' => $action->label, 'href' => $action->urlFor(), 'click' => null, 'modal' => null];
+    }
     if ($filters !== []) {
         if ($hasActiveFilters) {
             $toolbarButtons[] = ['label' => 'Clear filter', 'click' => 'clearFilters', 'modal' => null];
@@ -50,7 +53,7 @@
 
     <div class="data-grid-toolbar">
         {{--
-            Search, Columns, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
+            Toolbar links, Search, Columns, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
             While reordering, Done is the only button. Both rows sit on the right.
         --}}
         @if ($reordering)
@@ -62,7 +65,7 @@
             <div class="data-grid-toolbar-actions" data-overflow>
                 <div class="data-grid-toolbar-list" data-overflow-list>
                     @foreach ($toolbarButtons as $button)
-                        <x-button size="sm" type="button" :wire:click="$button['click']" :data-modal-open="$button['modal']">{{ $button['label'] }}</x-button>
+                        <x-button size="sm" type="button" :href="$button['href'] ?? null" :wire:click="$button['click']" :data-modal-open="$button['modal']">{{ $button['label'] }}</x-button>
                     @endforeach
                 </div>
 
@@ -70,7 +73,11 @@
                     <x-button size="sm" as="summary">More <span aria-hidden="true">▾</span></x-button>
                     <div class="more-menu" data-overflow-menu>
                         @foreach ($toolbarButtons as $button)
-                            <button type="button" class="more-menu-item" @if ($button['click']) wire:click="{{ $button['click'] }}" @endif @if ($button['modal']) data-modal-open="{{ $button['modal'] }}" @endif hidden>{{ $button['label'] }}</button>
+                            @if ($button['href'] ?? null)
+                                <a href="{{ $button['href'] }}" class="more-menu-item" hidden>{{ $button['label'] }}</a>
+                            @else
+                                <button type="button" class="more-menu-item" @if ($button['click']) wire:click="{{ $button['click'] }}" @endif @if ($button['modal']) data-modal-open="{{ $button['modal'] }}" @endif hidden>{{ $button['label'] }}</button>
+                            @endif
                         @endforeach
                     </div>
                 </details>

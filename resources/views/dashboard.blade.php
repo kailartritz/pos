@@ -1,5 +1,5 @@
 <x-app-layout title="Dashboard">
-    @if ($restaurants->isEmpty())
+    @if (! $hasRestaurants)
         <div class="mx-auto max-w-md">
             <x-page-header title="Your restaurants" />
 
@@ -9,31 +9,11 @@
             </x-card>
         </div>
     @else
+        {{-- An empty actions slot keeps the title left-aligned above the grid. --}}
         <x-page-header title="Your restaurants">
-            <x-slot:actions>
-                <x-button :href="route('restaurants.create')">Create a restaurant</x-button>
-            </x-slot:actions>
+            <x-slot:actions></x-slot:actions>
         </x-page-header>
 
-        <x-card :padded="false">
-            <ul class="divide-y divide-line">
-                @foreach ($restaurants as $restaurant)
-                    <li class="flex items-center gap-4 px-5 py-4">
-                        <x-restaurant-logo :restaurant="$restaurant" />
-
-                        <div class="min-w-0 flex-1">
-                            @if ($restaurant->isApproved())
-                                <a href="{{ route('restaurants.show', $restaurant) }}" class="font-medium hover:underline hover:underline-offset-4">{{ $restaurant->name }}</a>
-                            @else
-                                <span class="font-medium">{{ $restaurant->name }}</span>
-                            @endif
-                            <p class="truncate text-sm text-muted">{{ $restaurant->city }}, {{ $restaurant->state }}</p>
-                        </div>
-
-                        <x-restaurant-status :restaurant="$restaurant" />
-                    </li>
-                @endforeach
-            </ul>
-        </x-card>
+        <livewire:dashboard.restaurants-grid />
     @endif
 </x-app-layout>

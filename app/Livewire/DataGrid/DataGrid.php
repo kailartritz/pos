@@ -524,8 +524,9 @@ abstract class DataGrid extends Component
             'maxPerPage' => self::MaxPerPage,
             'rowKey' => fn (mixed $row): string => $this->rowKey($row),
             'rowLabel' => fn (mixed $row): string => $this->rowLabel($row),
-            'rowActions' => $actions->filter(fn (Action $action): bool => $action->scope !== Action::ScopeBulk)->values(),
+            'rowActions' => $actions->filter(fn (Action $action): bool => in_array($action->scope, [Action::ScopeRow, Action::ScopeLink], true))->values(),
             'bulkActions' => $actions->filter(fn (Action $action): bool => $action->scope === Action::ScopeBulk)->values(),
+            'toolbarLinks' => $actions->filter(fn (Action $action): bool => $action->scope === Action::ScopeToolbarLink)->values(),
             'popupAction' => $popupAction,
             'actionModalId' => $this->actionModalId(),
         ]);
@@ -633,7 +634,7 @@ abstract class DataGrid extends Component
     private function allowedAction(string $key): Action
     {
         $action = collect($this->actions())->first(
-            fn (Action $action): bool => $action->key === $key && $action->scope !== Action::ScopeLink,
+            fn (Action $action): bool => $action->key === $key && in_array($action->scope, [Action::ScopeRow, Action::ScopeBulk], true),
         );
 
         abort_if($action === null, 404);

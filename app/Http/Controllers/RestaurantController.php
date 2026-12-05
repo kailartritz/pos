@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreRestaurantRequest;
+use App\Http\Requests\UpdateRestaurantRequest;
 use App\Models\Restaurant;
 use App\Support\Constants;
 use Illuminate\Http\RedirectResponse;
@@ -40,5 +41,30 @@ class RestaurantController extends Controller
         return view('restaurants.show', [
             'restaurant' => $restaurant,
         ]);
+    }
+
+    public function edit(Restaurant $restaurant): View
+    {
+        return view('restaurants.edit', [
+            'restaurant' => $restaurant,
+            'states' => Constants::US_STATES,
+        ]);
+    }
+
+    /**
+     * The owner's changes keep the restaurant's status: an approved restaurant stays approved.
+     */
+    public function update(UpdateRestaurantRequest $request, Restaurant $restaurant): RedirectResponse
+    {
+        $restaurant->updateDetails($request->safe()->only([
+            'name',
+            'address',
+            'city',
+            'state',
+            'zip',
+            'website_url',
+        ]), $request->file('logo'));
+
+        return redirect()->route('dashboard');
     }
 }

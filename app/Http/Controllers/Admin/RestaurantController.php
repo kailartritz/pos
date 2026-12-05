@@ -7,7 +7,6 @@ use App\Http\Requests\UpdateRestaurantRequest;
 use App\Models\Restaurant;
 use App\Support\Constants;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class RestaurantController extends Controller
@@ -30,27 +29,14 @@ class RestaurantController extends Controller
 
     public function update(UpdateRestaurantRequest $request, Restaurant $restaurant): RedirectResponse
     {
-        $restaurant->fill($request->safe()->only([
+        $restaurant->updateDetails($request->safe()->only([
             'name',
             'address',
             'city',
             'state',
             'zip',
             'website_url',
-        ]));
-
-        $replacedLogoPath = null;
-
-        if ($request->hasFile('logo')) {
-            $replacedLogoPath = $restaurant->logo_path;
-            $restaurant->logo_path = $request->file('logo')->store('restaurants/logos', 'public');
-        }
-
-        $restaurant->save();
-
-        if ($replacedLogoPath !== null) {
-            Storage::disk('public')->delete($replacedLogoPath);
-        }
+        ]), $request->file('logo'));
 
         return redirect()->route('admin.restaurants.index');
     }

@@ -14,4 +14,12 @@ Route::middleware('auth')->group(function () {
         ->whereUuid('restaurant')
         ->can('view', 'restaurant')
         ->name('restaurants.show');
+    Route::get('/restaurants/{restaurant}/edit', [RestaurantController::class, 'edit'])
+        ->whereUuid('restaurant')
+        ->can('update', 'restaurant')
+        ->name('restaurants.edit');
+    Route::put('/restaurants/{restaurant}', [RestaurantController::class, 'update'])
+        ->whereUuid('restaurant')
+        ->can('update', 'restaurant')
+        ->name('restaurants.update');
 });

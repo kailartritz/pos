@@ -11,6 +11,7 @@ use Illuminate\Support\Collection;
  * - Action::row(): a button on each row that runs on that row.
  * - Action::bulk(): a toolbar button that runs on the checked rows.
  * - Action::link(): a row link to another page, e.g. an edit page.
+ * - Action::toolbarLink(): a toolbar button that opens another page and uses no rows, e.g. a create page.
  *
  * A row or bulk action runs handle(). Its rows always come from the grid's own query, never
  * from the browser, and it is refused unless authorize() allows it. confirm() and fields()
@@ -23,6 +24,8 @@ class Action
     public const string ScopeBulk = 'bulk';
 
     public const string ScopeLink = 'link';
+
+    public const string ScopeToolbarLink = 'toolbar-link';
 
     private ?string $icon = null;
 
@@ -62,6 +65,17 @@ class Action
     {
         $action = new self(self::ScopeLink, $key, $label);
         $action->url = $url;
+
+        return $action;
+    }
+
+    /**
+     * A toolbar button that opens this page. It comes first in the toolbar and never runs on rows.
+     */
+    public static function toolbarLink(string $key, string $label, string $url): self
+    {
+        $action = new self(self::ScopeToolbarLink, $key, $label);
+        $action->url = fn (): string => $url;
 
         return $action;
     }
@@ -170,7 +184,7 @@ class Action
         return $this->fields;
     }
 
-    public function urlFor(mixed $row): string
+    public function urlFor(mixed $row = null): string
     {
         return $this->url !== null ? ($this->url)($row) : '#';
     }
