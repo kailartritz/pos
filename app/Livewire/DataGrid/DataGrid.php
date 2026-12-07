@@ -5,6 +5,7 @@ namespace App\Livewire\DataGrid;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -24,6 +25,7 @@ use Livewire\WithPagination;
  * - actions(): optional row, bulk and link actions (see Action).
  * - cardFormat(): optional Blade view for one row as a card. It adds a grid view (cards) beside the list view (table).
  * - reorderColumn(): optional number column holding the saved order. It adds a Reorder mode with drag handles.
+ * - defaultPerPage(): optional starting page size (25). 0 shows every row with no paging controls.
  * - authorizeAccess(): who may use the grid. It runs on every request, because
  *   Livewire updates do not pass through the page route's middleware.
  *
@@ -93,7 +95,8 @@ abstract class DataGrid extends Component
     public ?array $actionResult = null;
 
     /**
-     * Rows per page, typed by the user (1 to MaxPerPage). Kept in the URL as ?per_page=...
+     * Rows per page, typed by the user (1 to MaxPerPage). Starts at defaultPerPage(). Kept in the URL as ?per_page=...
+     * Ignored when defaultPerPage() is 0 (every row on one page).
      */
     #[Url(as: 'per_page', except: '25')]
     public string $perPage = '25';
@@ -218,6 +221,15 @@ abstract class DataGrid extends Component
     }
 
     /**
+     * The page size the grid starts at (1 to MaxPerPage). 0 shows every row on one page, with no page
+     * picker or rows-per-page box: use it only for lists that stay short, like a user's own restaurants.
+     */
+    protected function defaultPerPage(): int
+    {
+        return 25;
+    }
+
+    /**
      * Runs once on the current page's rows, e.g. to load extra data for all of them in one query.
      *
      * @param  Collection<int, mixed>  $rows
@@ -256,6 +268,10 @@ abstract class DataGrid extends Component
     public function mount(): void
     {
         $this->filterInputs = $this->filterValues;
+
+        if (! $this->showsAllRows() && ! request()->has('per_page')) {
+            $this->perPage = (string) $this->defaultPerPage();
+        }
 
         $savedLayout = session(self::LayoutSessionKey);
         $this->layout = in_array($savedLayout, [self::LayoutGrid, self::LayoutList], true) ? $savedLayout : '';
@@ -496,7 +512,7 @@ abstract class DataGrid extends Component
         // While reordering, every matching row is on one page, in its saved order.
         $rows = $this->reordering
             ? $this->orderedForReorder($query)->paginate(self::MaxReorderRows, ['*'], 'reorder', 1)
-            : $query->paginate($this->rowsPerPage());
+            : $this->paginateRows($query);
         $this->rowsLoaded($rows->getCollection());
 
         $actions = collect($this->actions())->filter(fn (Action $action): bool => $action->isAllowed());
@@ -522,6 +538,7 @@ abstract class DataGrid extends Component
             'sorts' => $sorts,
             'sortPositions' => array_flip(array_keys($sorts)),
             'maxPerPage' => self::MaxPerPage,
+            'showsAllRows' => $this->showsAllRows(),
             'rowKey' => fn (mixed $row): string => $this->rowKey($row),
             'rowLabel' => fn (mixed $row): string => $this->rowLabel($row),
             'rowActions' => $actions->filter(fn (Action $action): bool => in_array($action->scope, [Action::ScopeRow, Action::ScopeLink], true))->values(),
@@ -533,15 +550,32 @@ abstract class DataGrid extends Component
     }
 
     /**
-     * The typed page size, kept between 1 and MaxPerPage. A blank or non-number entry means 25.
+     * The typed page size, kept between 1 and MaxPerPage. A blank or non-number entry means defaultPerPage().
      */
     private function rowsPerPage(): int
     {
-        if (! is_numeric($this->perPage)) {
-            return 25;
+        $perPage = is_numeric($this->perPage) ? (int) $this->perPage : $this->defaultPerPage();
+
+        return max(1, min(self::MaxPerPage, $perPage));
+    }
+
+    private function showsAllRows(): bool
+    {
+        return $this->defaultPerPage() === 0;
+    }
+
+    /**
+     * One page of rows, or every row on a single page when the grid shows all rows.
+     */
+    private function paginateRows(EloquentBuilder|QueryBuilder $query): LengthAwarePaginator
+    {
+        if (! $this->showsAllRows()) {
+            return $query->paginate($this->rowsPerPage());
         }
 
-        return max(1, min(self::MaxPerPage, (int) $this->perPage));
+        $rows = $query->get();
+
+        return new LengthAwarePaginator($rows, $rows->count(), max(1, $rows->count()), 1);
     }
 
     /**

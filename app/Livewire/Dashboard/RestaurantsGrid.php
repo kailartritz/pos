@@ -5,9 +5,7 @@ namespace App\Livewire\Dashboard;
 use App\Livewire\DataGrid\Action;
 use App\Livewire\DataGrid\Column;
 use App\Livewire\DataGrid\DataGrid;
-use App\Livewire\DataGrid\Filter;
 use App\Models\Restaurant;
-use App\Support\Constants;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 
 /**
@@ -22,26 +20,20 @@ class RestaurantsGrid extends DataGrid
 
     protected function query(): EloquentBuilder
     {
-        return Restaurant::query()->whereBelongsTo(auth()->user(), 'createdBy');
+        return Restaurant::query()->whereBelongsTo(auth()->user(), 'createdBy')->orderBy('name');
     }
 
+    /**
+     * A short, fixed list in name order: no column can be hidden or sorted, so there is no Columns button.
+     */
     protected function columns(): array
     {
         return [
-            Column::make('name', 'Restaurant')->sortable()->hideable(false)->view('restaurants.cells.name'),
+            Column::make('name', 'Restaurant')->hideable(false)->view('restaurants.cells.name'),
             Column::make('location', 'Location')
-                ->sortable(['city', 'state'])
+                ->hideable(false)
                 ->text(fn (Restaurant $restaurant): string => $restaurant->city.', '.$restaurant->state),
-            Column::make('status', 'Status')->sortable()->view('restaurants.cells.status'),
-        ];
-    }
-
-    protected function filters(): array
-    {
-        return [
-            Filter::text('name', 'Name'),
-            Filter::text('city', 'City'),
-            Filter::select('status', 'Status', Constants::RESTAURANT_STATUS),
+            Column::make('status', 'Status')->hideable(false)->view('restaurants.cells.status'),
         ];
     }
 
@@ -49,9 +41,6 @@ class RestaurantsGrid extends DataGrid
     {
         return [
             Action::toolbarLink('create', 'Create a restaurant', route('restaurants.create')),
-
-            Action::link('edit', 'Edit', fn (Restaurant $restaurant): string => route('restaurants.edit', $restaurant))
-                ->icon('pencil'),
         ];
     }
 
@@ -70,8 +59,11 @@ class RestaurantsGrid extends DataGrid
         return $row->name;
     }
 
-    protected function defaultSort(): string
+    /**
+     * A user has only a few restaurants, so they all show on one page.
+     */
+    protected function defaultPerPage(): int
     {
-        return 'name';
+        return 0;
     }
 }

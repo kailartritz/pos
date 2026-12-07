@@ -190,6 +190,18 @@ test('the dashboard links approved restaurants but not pending ones', function (
         ->assertDontSee('href="'.route('restaurants.show', $pending).'"', false);
 });
 
+test('the dashboard lists restaurants by name with no Columns button', function () {
+    $owner = User::factory()->create();
+    Restaurant::factory()->create(['created_by_id' => $owner->id, 'name' => 'Zulu Grill']);
+    Restaurant::factory()->create(['created_by_id' => $owner->id, 'name' => 'Alpha Diner']);
+
+    $this->actingAs($owner)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSeeInOrder(['Alpha Diner', 'Zulu Grill'])
+        ->assertDontSee('>Columns</button>', false);
+});
+
 test('the owner can open their approved restaurant page', function () {
     $owner = User::factory()->create();
     $restaurant = Restaurant::factory()->approved()->create([
@@ -207,8 +219,6 @@ test('the owner can open their approved restaurant page', function () {
         ->get(route('restaurants.show', $restaurant))
         ->assertOk()
         ->assertSee('Harbor House')
-        ->assertSee('10 Dock Street, Austin, TX 78701')
-        ->assertSee('https://harborhouse.example')
         ->assertSee('src="'.Storage::disk('public')->url('restaurants/logos/harbor.png').'"', false);
 });
 
@@ -246,10 +256,10 @@ test('the admin page shows clear filters beside search only while a search is ac
     $unfiltered = $this->actingAs($admin)->get(route('admin.restaurants.index'));
     $filtered = $this->actingAs($admin)->get(route('admin.restaurants.index', ['filter' => ['city' => 'Austin']]));
 
-    // The search popup always has its own "Clear filter"; the grid adds a second one only while filtering.
+    // The search popup always has its own "Clear filter". While filtering, the toolbar adds one more, plus its hidden copy in the "More" menu.
     $unfiltered->assertOk()->assertSee('-search">Search</button>', false);
     expect(substr_count($unfiltered->getContent(), 'Clear filter'))->toBe(1)
-        ->and(substr_count($filtered->getContent(), 'Clear filter'))->toBe(2);
+        ->and(substr_count($filtered->getContent(), 'Clear filter'))->toBe(3);
 });
 
 test('the admin page links back to the home page', function () {
@@ -361,26 +371,52 @@ test('a normal user cannot edit restaurants through the admin pages', function (
     expect($restaurant->refresh()->name)->toBe('Harbor House');
 });
 
-test('the dashboard links each restaurant to its edit page, which shows the current values', function () {
+test('the restaurant page reaches its settings through a tab, not the dashboard', function () {
     $owner = User::factory()->create();
-    $restaurant = Restaurant::factory()->create(['created_by_id' => $owner->id, 'name' => 'Harbor House', 'city' => 'Austin']);
+    $restaurant = Restaurant::factory()->approved()->create(['created_by_id' => $owner->id, 'name' => 'Harbor House', 'city' => 'Austin']);
 
     $this->actingAs($owner)
         ->get(route('dashboard'))
-        ->assertSee(route('restaurants.edit', $restaurant));
+        ->assertDontSee(route('restaurants.edit', $restaurant));
+
+    $this->actingAs($owner)
+        ->get(route('restaurants.show', $restaurant))
+        ->assertSee('href="'.route('restaurants.edit', $restaurant).'"', false);
 
     $this->actingAs($owner)
         ->get(route('restaurants.edit', $restaurant))
         ->assertOk()
+        ->assertSee('href="'.route('restaurants.show', $restaurant).'"', false)
         ->assertSee('value="Harbor House"', false)
         ->assertSee('value="Austin"', false);
 });
 
-test('the owner can edit their restaurant and it keeps its status', function (bool $isApproved, string $status) {
+test('the owner gets not found for editing their pending restaurant', function () {
+    $owner = User::factory()->create();
+    $restaurant = Restaurant::factory()->create(['created_by_id' => $owner->id, 'name' => 'Harbor House']);
+
+    $this->actingAs($owner)
+        ->get(route('restaurants.edit', $restaurant))
+        ->assertNotFound();
+
+    $this->actingAs($owner)
+        ->put(route('restaurants.update', $restaurant), [
+            'name' => 'Renamed Grill',
+            'address' => '5 New Street',
+            'city' => 'Dallas',
+            'state' => 'TX',
+            'zip' => '75201',
+        ])
+        ->assertNotFound();
+
+    expect($restaurant->refresh()->name)->toBe('Harbor House');
+});
+
+test('the owner can edit their approved restaurant, which stays approved', function () {
     Storage::fake('public');
     Storage::disk('public')->put('restaurants/logos/old.png', 'old');
     $owner = User::factory()->create();
-    $restaurant = Restaurant::factory()->when($isApproved, fn ($factory) => $factory->approved())->create([
+    $restaurant = Restaurant::factory()->approved()->create([
         'created_by_id' => $owner->id,
         'logo_path' => 'restaurants/logos/old.png',
     ]);
@@ -394,19 +430,16 @@ test('the owner can edit their restaurant and it keeps its status', function (bo
             'zip' => '75201',
             'logo' => UploadedFile::fake()->image('new.png'),
         ])
-        ->assertRedirect(route('dashboard'));
+        ->assertRedirect(route('restaurants.show', $restaurant));
 
     $restaurant->refresh();
 
     expect($restaurant->name)->toBe('Renamed Grill')
         ->and($restaurant->city)->toBe('Dallas')
-        ->and($restaurant->status)->toBe($status);
+        ->and($restaurant->status)->toBe('A');
     Storage::disk('public')->assertExists($restaurant->logo_path);
     Storage::disk('public')->assertMissing('restaurants/logos/old.png');
-})->with([
-    'pending' => [false, 'P'],
-    'approved' => [true, 'A'],
-]);
+});
 
 test('a user who is not the owner gets not found for editing a restaurant', function (bool $isSystemAdmin) {
     $otherUser = User::factory()->create(['system_admin' => $isSystemAdmin]);

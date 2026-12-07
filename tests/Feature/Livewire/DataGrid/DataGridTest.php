@@ -88,6 +88,36 @@ class UsersWithActionsGrid extends DataGrid
     }
 }
 
+/**
+ * A grid with a page size of its own: 0 shows every row, anything else is where paging starts.
+ */
+class UsersPagedGrid extends DataGrid
+{
+    public static int $pageSize = 0;
+
+    protected function authorizeAccess(): void {}
+
+    protected function query(): EloquentBuilder
+    {
+        return User::query();
+    }
+
+    protected function columns(): array
+    {
+        return [Column::make('first_name', 'First name')->sortable()];
+    }
+
+    protected function defaultSort(): string
+    {
+        return 'first_name';
+    }
+
+    protected function defaultPerPage(): int
+    {
+        return self::$pageSize;
+    }
+}
+
 test('a row action runs on its own row only', function () {
     $first = User::factory()->create();
     $second = User::factory()->create();
@@ -277,3 +307,31 @@ test('a date range with no valid dates is ignored', function (mixed $range) {
     'not a date' => [['from' => 'yesterday', 'to' => "2026-01-01' or 1=1"]],
     'not a range' => ['2026-02-01'],
 ]);
+
+test('a grid with a page size of 0 shows every row with no paging controls', function () {
+    UsersPagedGrid::$pageSize = 0;
+    User::factory()->count(120)->sequence(fn ($sequence) => ['first_name' => sprintf('User%03d', $sequence->index)])->create();
+
+    Livewire::withQueryParams(['per_page' => '5'])
+        ->test(UsersPagedGrid::class)
+        ->assertSee(['User000', 'User119'])
+        ->assertSee('120 rows')
+        ->assertDontSeeHtml('wire:model.change.live="perPage"')
+        ->assertDontSeeHtml('gotoPage');
+});
+
+test('a grid starts at its own page size until the user picks another', function () {
+    UsersPagedGrid::$pageSize = 3;
+    User::factory()->count(5)->sequence(fn ($sequence) => ['first_name' => 'User'.$sequence->index])->create();
+
+    Livewire::test(UsersPagedGrid::class)
+        ->assertSet('perPage', '3')
+        ->assertSee('User2')
+        ->assertDontSee('User3');
+
+    Livewire::withQueryParams(['per_page' => '4'])
+        ->test(UsersPagedGrid::class)
+        ->assertSet('perPage', '4')
+        ->assertSee('User3')
+        ->assertDontSee('User4');
+});
