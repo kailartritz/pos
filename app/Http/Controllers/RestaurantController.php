@@ -52,7 +52,7 @@ class RestaurantController extends Controller
     }
 
     /**
-     * The owner's changes keep the restaurant's status: an approved restaurant stays approved.
+     * The owner's changes keep the restaurant's status, then the owner is back on the restaurant's page.
      */
     public function update(UpdateRestaurantRequest $request, Restaurant $restaurant): RedirectResponse
     {
@@ -65,6 +65,6 @@ class RestaurantController extends Controller
             'website_url',
         ]), $request->file('logo'));
 
-        return redirect()->route('dashboard');
+        return redirect()->route('restaurants.show', $restaurant);
     }
 }

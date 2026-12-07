@@ -22,12 +22,11 @@ class RestaurantPolicy
     }
 
     /**
-     * Only the owner may edit a restaurant, pending or approved. Everyone else gets a 404.
+     * Only the owner may edit a restaurant, and only once it is approved: a pending restaurant has no
+     * pages yet. Everyone else gets a 404.
      */
     public function update(User $user, Restaurant $restaurant): Response
     {
-        return $restaurant->created_by_id === $user->id
-            ? Response::allow()
-            : Response::denyAsNotFound();
+        return $this->view($user, $restaurant);
     }
 }

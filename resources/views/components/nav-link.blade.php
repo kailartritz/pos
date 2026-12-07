@@ -1,7 +1,2 @@
-@props(['active' => false])
-
-<a @if ($active) aria-current="page" @endif {{ $attributes->class([
-    'border-b-2 py-1 text-sm font-medium transition',
-    'border-ink text-ink' => $active,
-    'border-transparent text-muted hover:text-ink' => ! $active,
-]) }}>{{ $slot }}</a>
+{{-- A link in the main navigation bar: it darkens and underlines on hover. It doesn't mark the page you are on. --}}
+<a {{ $attributes->class('py-1 text-sm font-medium text-muted underline-offset-4 transition hover:text-ink hover:underline') }}>{{ $slot }}</a>

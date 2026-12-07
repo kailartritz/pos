@@ -16,15 +16,15 @@
                     <a href="{{ route('dashboard') }}" class="text-lg font-semibold tracking-tight">{{ config('app.name') }}</a>
 
                     <nav class="flex items-center gap-6">
-                        <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard', 'restaurants.*')">My restaurants</x-nav-link>
-                        @if (auth()->user()->system_admin)
-                            <x-nav-link :href="route('admin.restaurants.index')" :active="request()->routeIs('admin.*')">Admin</x-nav-link>
-                        @endif
+                        <x-nav-link :href="route('dashboard')">My restaurants</x-nav-link>
                     </nav>
                 </div>
 
                 <x-dropdown :label="auth()->user()->full_name">
                     <x-dropdown-item :href="route('account.show')">My account</x-dropdown-item>
+                    @if (auth()->user()->system_admin)
+                        <x-dropdown-item :href="route('admin.restaurants.index')">Admin</x-dropdown-item>
+                    @endif
                     <form method="POST" action="{{ route('logout') }}" class="border-t border-line">
                         @csrf
                         <x-dropdown-item>Log out</x-dropdown-item>

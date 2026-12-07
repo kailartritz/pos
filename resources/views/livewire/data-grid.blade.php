@@ -102,6 +102,9 @@
 
                 @if ($reordering)
                     <span class="data-grid-summary">Drag the handles to reorder. Each move is saved.</span>
+                @elseif ($rows->total() > 0 && $showsAllRows)
+                    {{-- Every row is on this one page: no page picker or rows-per-page box. --}}
+                    <span class="data-grid-summary">{{ $rows->total() }} {{ Str::plural('row', $rows->total()) }}</span>
                 @elseif ($rows->total() > 0)
                     <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
 
