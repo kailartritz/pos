@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AccountController;
+use App\Http\Controllers\AreaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\RestaurantController;
 use Illuminate\Support\Facades\Route;
@@ -22,4 +23,20 @@ Route::middleware('auth')->group(function () {
         ->whereUuid('restaurant')
         ->can('update', 'restaurant')
         ->name('restaurants.update');
+
+    // A restaurant's areas. Only someone who may edit the restaurant may manage them, and an area
+    // is only found through its own restaurant.
+    Route::prefix('/restaurants/{restaurant}/areas')
+        ->whereUuid(['restaurant', 'area'])
+        ->middleware('can:update,restaurant')
+        ->scopeBindings()
+        ->name('restaurants.areas.')
+        ->controller(AreaController::class)
+        ->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('/create', 'create')->name('create');
+            Route::post('/', 'store')->name('store');
+            Route::get('/{area}', 'show')->name('show');
+            Route::put('/{area}', 'update')->name('update');
+        });
 });

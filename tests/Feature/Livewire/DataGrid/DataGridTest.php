@@ -39,6 +39,27 @@ class UsersByJoinDateGrid extends DataGrid
 }
 
 /**
+ * A grid with two columns and no card format of its own, so it uses the built-in card.
+ */
+class UsersWithEmailGrid extends DataGrid
+{
+    protected function authorizeAccess(): void {}
+
+    protected function query(): EloquentBuilder
+    {
+        return User::query();
+    }
+
+    protected function columns(): array
+    {
+        return [
+            Column::make('first_name', 'First name')->hideable(false),
+            Column::make('email', 'Email'),
+        ];
+    }
+}
+
+/**
  * A grid with a row action, a bulk action that asks for a value, and an action nobody may use.
  */
 class UsersWithActionsGrid extends DataGrid
@@ -238,22 +259,24 @@ test('the last visible column cannot be hidden', function () {
         ->assertSet('hiddenColumns', []);
 });
 
-test('a grid without cards shows the list view even when grid was picked this session', function () {
-    session(['data_grid.layout' => 'grid']);
+test('a grid without its own card format opens in the grid view with built-in cards', function () {
+    User::factory()->create(['first_name' => 'Ada']);
 
-    Livewire::test(UsersByJoinDateGrid::class)
-        ->assertViewHas('currentLayout', 'list');
-
-    expect(session('data_grid.layout'))->toBe('grid');
+    Livewire::test(UsersWithEmailGrid::class)
+        ->assertViewHas('layouts', ['grid', 'list'])
+        ->assertViewHas('currentLayout', 'grid')
+        ->assertSeeHtml('data-grid-layout-toggle')
+        ->assertSeeHtml('<span class="data-grid-cell-title">')
+        ->assertSeeInOrder(['Ada', '<dt>Email</dt>'], false);
 });
 
-test('a grid without a card format only offers the list view', function () {
-    Livewire::test(UsersByJoinDateGrid::class)
-        ->assertViewHas('layouts', ['list'])
-        ->assertViewHas('currentLayout', 'list')
-        ->assertDontSeeHtml('data-grid-layout-toggle')
-        ->call('showLayout', 'grid')
-        ->assertNotFound();
+test('the built-in card leaves out hidden columns', function () {
+    User::factory()->create(['first_name' => 'Ada']);
+
+    Livewire::test(UsersWithEmailGrid::class)
+        ->call('toggleColumn', 'email')
+        ->assertSee('Ada')
+        ->assertDontSeeHtml('<dt>Email</dt>');
 });
 
 test('a grid without an order column offers no reorder mode', function () {

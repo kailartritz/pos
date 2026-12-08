@@ -114,6 +114,17 @@ test('clicking a column moves it to the front of the sort order, flipping it onl
         ->assertSet('sort', '-location,-name,status');
 });
 
+test('the starting sort has no red x, and clearing a clicked sort keeps the others', function () {
+    Livewire::actingAs(User::factory()->create(['system_admin' => true]))
+        ->test(RestaurantsGrid::class)
+        ->call('showLayout', 'list')
+        ->assertViewHas('clearableSorts', [])
+        ->call('sortBy', 'location')
+        ->assertViewHas('clearableSorts', ['location', 'status', 'name'])
+        ->call('clearSort', 'location')
+        ->assertSet('sort', 'status,name');
+});
+
 test('rows follow every column in the sort order', function () {
     Restaurant::factory()->create(['name' => 'Bravo', 'city' => 'Austin']);
     Restaurant::factory()->create(['name' => 'Alpha', 'city' => 'Boston']);

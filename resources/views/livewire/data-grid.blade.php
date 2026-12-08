@@ -54,11 +54,12 @@
     <div class="data-grid-toolbar">
         {{--
             Toolbar links, Search, Columns, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
-            While reordering, Done is the only button. Both rows sit on the right.
+            While reordering, Save order and Cancel are the only buttons. Both rows sit on the right.
         --}}
         @if ($reordering)
             <div class="data-grid-toolbar-actions">
-                <x-button size="sm" type="button" wire:click="stopReorder">Done</x-button>
+                <x-button size="sm" type="button" wire:click="saveOrder">Save order</x-button>
+                <x-button size="sm" type="button" variant="secondary" wire:click="cancelReorder">Cancel</x-button>
             </div>
         @elseif ($toolbarButtons !== [])
             {{-- One row only: buttons that don't fit move, in order, into "More" (resources/js/app.js). The menu holds a hidden copy of each button. --}}
@@ -101,7 +102,7 @@
                 @endif
 
                 @if ($reordering)
-                    <span class="data-grid-summary">Drag the handles to reorder. Each move is saved.</span>
+                    <span class="data-grid-summary">Drag the rows into place, then click Save order.</span>
                 @elseif ($rows->total() > 0 && $showsAllRows)
                     {{-- Every row is on this one page: no page picker or rows-per-page box. --}}
                     <span class="data-grid-summary">{{ $rows->total() }} {{ Str::plural('row', $rows->total()) }}</span>
@@ -287,7 +288,7 @@
                             @include('livewire.data-grid.row-actions')
                         @endif
 
-                        @include($cardFormat, ['row' => $row, 'shows' => $shows])
+                        @include($cardFormat, ['row' => $row, 'columns' => $columns, 'shows' => $shows])
                     </div>
                 @endforeach
             </div>

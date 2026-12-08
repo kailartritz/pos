@@ -114,22 +114,44 @@ test('reorder mode lists every row on one page in saved order, with drag handles
         ->assertSeeHtml('wire:sort:item="'.reorderItemId('Cherry').'"')
         ->call('sortBy', 'name')
         ->assertSeeInOrder(['Banana', 'Cherry', 'Apple'])
-        ->call('stopReorder')
+        ->call('cancelReorder')
         ->assertSet('reordering', false)
         ->assertDontSeeHtml('wire:sort="moveRow"')
         ->assertSeeInOrder(['Apple', 'Banana']);
 });
 
-test('dragging a row saves the new order using the rows\' existing order values', function () {
+test('dragged rows stay unsaved until Save order saves them using the rows\' existing order values', function () {
     makeReorderItems(['Apple' => 10, 'Banana' => 20, 'Cherry' => 30]);
+
+    $grid = Livewire::actingAs(admin())
+        ->test(ReorderItemsGrid::class)
+        ->call('startReorder')
+        ->call('moveRow', reorderItemId('Cherry'), 0)
+        ->call('moveRow', reorderItemId('Banana'), 0)
+        ->assertSeeInOrder(['Banana', 'Cherry', 'Apple']);
+
+    expect(savedPositions())->toBe(['Apple' => 10, 'Banana' => 20, 'Cherry' => 30]);
+
+    $grid->call('saveOrder')
+        ->assertSet('reordering', false)
+        ->assertSee('Order saved.');
+
+    expect(savedPositions())->toBe(['Banana' => 10, 'Cherry' => 20, 'Apple' => 30]);
+});
+
+test('cancel throws the dragged order away', function () {
+    makeReorderItems(['Apple' => 1, 'Banana' => 2]);
 
     Livewire::actingAs(admin())
         ->test(ReorderItemsGrid::class)
         ->call('startReorder')
-        ->call('moveRow', reorderItemId('Cherry'), 0)
-        ->assertSeeInOrder(['Cherry', 'Apple', 'Banana']);
+        ->call('moveRow', reorderItemId('Banana'), 0)
+        ->call('cancelReorder')
+        ->assertSet('reordering', false)
+        ->call('startReorder')
+        ->assertSeeInOrder(['Apple', 'Banana']);
 
-    expect(savedPositions())->toBe(['Cherry' => 10, 'Apple' => 20, 'Banana' => 30]);
+    expect(savedPositions())->toBe(['Apple' => 1, 'Banana' => 2]);
 });
 
 test('blank or repeated order values are renumbered from 1', function () {
@@ -138,7 +160,8 @@ test('blank or repeated order values are renumbered from 1', function () {
     Livewire::actingAs(admin())
         ->test(ReorderItemsGrid::class)
         ->call('startReorder')
-        ->call('moveRow', reorderItemId('Apple'), 2);
+        ->call('moveRow', reorderItemId('Apple'), 2)
+        ->call('saveOrder');
 
     expect(savedPositions())->toBe(['Banana' => 1, 'Cherry' => 2, 'Apple' => 3]);
 });
@@ -152,12 +175,13 @@ test('reordering filtered rows leaves the other rows in place', function () {
         ->call('applyFilters')
         ->call('startReorder')
         ->assertDontSee('Banana')
-        ->call('moveRow', reorderItemId('Peach'), 0);
+        ->call('moveRow', reorderItemId('Peach'), 0)
+        ->call('saveOrder');
 
     expect(savedPositions())->toBe(['Peach' => 1, 'Banana' => 2, 'Apple' => 3, 'Apricot' => 4]);
 });
 
-test('a move is refused outside reorder mode, and a row outside the list is not saved', function () {
+test('moving and saving are refused outside reorder mode, and a row outside the list is ignored', function () {
     makeReorderItems(['Apple' => 1, 'Banana' => 2, 'Peach' => 3]);
 
     Livewire::actingAs(admin())
@@ -167,13 +191,34 @@ test('a move is refused outside reorder mode, and a row outside the list is not 
 
     Livewire::actingAs(admin())
         ->test(ReorderItemsGrid::class)
+        ->call('saveOrder')
+        ->assertNotFound();
+
+    Livewire::actingAs(admin())
+        ->test(ReorderItemsGrid::class)
         ->set('filterInputs', ['name' => 'p'])
         ->call('applyFilters')
         ->call('startReorder')
         ->call('moveRow', reorderItemId('Banana'), 0)
-        ->assertSee('The order could not be saved because the list changed.');
+        ->assertSet('pendingOrder', [reorderItemId('Apple'), reorderItemId('Peach')]);
+});
 
-    expect(savedPositions())->toBe(['Apple' => 1, 'Banana' => 2, 'Peach' => 3]);
+test('saving is refused when the rows changed since reordering started', function () {
+    makeReorderItems(['Apple' => 1, 'Banana' => 2]);
+
+    $grid = Livewire::actingAs(admin())
+        ->test(ReorderItemsGrid::class)
+        ->call('startReorder')
+        ->call('moveRow', reorderItemId('Banana'), 0);
+
+    makeReorderItems(['Cherry' => 3]);
+
+    $grid->call('saveOrder')
+        ->assertSet('reordering', true)
+        ->assertSee('The order could not be saved because the list changed.')
+        ->assertSeeInOrder(['Apple', 'Banana', 'Cherry']);
+
+    expect(savedPositions())->toBe(['Apple' => 1, 'Banana' => 2, 'Cherry' => 3]);
 });
 
 test('reorder mode is refused when too many rows match', function () {
