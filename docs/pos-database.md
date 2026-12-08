@@ -4,6 +4,17 @@ Database: `pos`
 
 This file is rewritten from the database after each migration.
 
+## areas
+
+- id
+- restaurant_id
+- name
+- display_order
+- is_active
+- created_at
+- updated_at
+- deleted_at
+
 ## restaurants
 
 - id
