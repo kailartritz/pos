@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
@@ -52,6 +53,14 @@ class Restaurant extends Model
     public function areas(): HasMany
     {
         return $this->hasMany(Area::class)->orderBy('display_order');
+    }
+
+    /**
+     * Every location in the restaurant's areas, in display order (one order across the restaurant).
+     */
+    public function locations(): HasManyThrough
+    {
+        return $this->hasManyThrough(Location::class, Area::class)->orderBy('locations.display_order');
     }
 
     /**

@@ -9,6 +9,7 @@ use App\Models\Area;
 use App\Models\Restaurant;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 
@@ -56,7 +57,7 @@ class AreasGrid extends DataGrid
             Column::make('is_active', 'Status')
                 ->sortable(fn (EloquentBuilder $query, string $direction) => $query->orderBy('is_active', $direction === 'asc' ? 'desc' : 'asc'))
                 ->hideable(false)
-                ->view('restaurants.areas.cells.status'),
+                ->view('livewire.data-grid.cells.active-status'),
         ];
     }
 
@@ -106,13 +107,14 @@ class AreasGrid extends DataGrid
     }
 
     /**
-     * Soft-deletes the areas: they leave the list, and their names can be used again.
+     * Soft-deletes the areas and their locations: they leave the lists, and their names can be used again.
+     * Each area is deleted on its own so its locations go with it.
      *
      * @param  Collection<int, Area>  $areas
      */
     private function deleteAreas(Collection $areas): string
     {
-        Area::query()->whereKey($areas->modelKeys())->delete();
+        DB::transaction(fn () => $areas->each->delete());
 
         return trans_choice(':count area deleted.|:count areas deleted.', $areas->count());
     }

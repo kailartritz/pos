@@ -8,6 +8,7 @@
     $tabs = [
         'restaurants.show' => ['Home', 'restaurants.show'],
         'restaurants.areas.index' => ['Areas', 'restaurants.areas.*'],
+        'restaurants.locations.index' => ['Locations', 'restaurants.locations.*'],
         'restaurants.edit' => ['Settings', 'restaurants.edit'],
     ];
     $currentTab = collect($tabs)->first(fn (array $tab): bool => request()->routeIs($tab[1]))[0] ?? null;
