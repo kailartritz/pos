@@ -199,7 +199,7 @@ test('the dashboard lists restaurants by name with no Columns button', function 
         ->get(route('dashboard'))
         ->assertOk()
         ->assertSeeInOrder(['Alpha Diner', 'Zulu Grill'])
-        ->assertDontSee('>Columns</button>', false);
+        ->assertDontSee('data-grid-columns', false);
 });
 
 test('the owner can open their approved restaurant page', function () {

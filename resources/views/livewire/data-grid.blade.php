@@ -16,10 +16,11 @@
     // While reordering, the action column holds the drag handles instead.
     $showsActionColumn = $hasActionColumn || $reordering;
     $hasHideableColumns = collect($allColumns)->contains(fn ($column) => $column->isHideable());
-    // In the grid view the sort buttons live in the Columns popup, so it is offered whenever there is something to hide or sort.
-    $sortsInColumnsPopup = $currentLayout === DataGrid::LayoutGrid && ! $reordering && collect($allColumns)->contains(fn ($column) => $column->isSortable());
-    $hasColumnsPopup = $hasHideableColumns || $sortsInColumnsPopup;
-    // Toolbar links, Search, Columns, Reorder and the bulk actions, in toolbar order: each opens a page ("href"), runs a method ("click") or opens a popup ("modal").
+    // In the grid view the sort buttons live in the Columns menu, so it is offered whenever there is something to hide or sort.
+    $sortsInColumnsMenu = $currentLayout === DataGrid::LayoutGrid && collect($allColumns)->contains(fn ($column) => $column->isSortable());
+    $hasShowMenu = ! $reordering && $offersPageSizes;
+    $hasColumnsMenu = ! $reordering && ($hasHideableColumns || $sortsInColumnsMenu);
+    // Toolbar links, Search, Reorder and the bulk actions, in toolbar order: each opens a page ("href"), runs a method ("click") or opens a popup ("modal").
     $toolbarButtons = [];
     foreach ($toolbarLinks as $action) {
         $toolbarButtons[] = ['label' => $action->label, 'href' => $action->urlFor(), 'click' => null, 'modal' => null];
@@ -29,9 +30,6 @@
             $toolbarButtons[] = ['label' => 'Clear filter', 'click' => 'clearFilters', 'modal' => null];
         }
         $toolbarButtons[] = ['label' => 'Search', 'click' => null, 'modal' => $searchModalId];
-    }
-    if ($hasColumnsPopup) {
-        $toolbarButtons[] = ['label' => 'Columns', 'click' => null, 'modal' => $columnsModalId];
     }
     if ($canReorder) {
         $toolbarButtons[] = ['label' => 'Reorder', 'click' => 'startReorder', 'modal' => null];
@@ -47,13 +45,23 @@
         <x-alert :tone="$notice['tone']">{{ $notice['text'] }}</x-alert>
     @endforeach
 
-    @if ($actionResult)
+    @if (($actionResult['tone'] ?? null) === 'success')
+        {{-- Goes away by itself; the timer stops if the message is replaced first. --}}
+        <x-alert
+            wire:key="result-{{ $actionResult['id'] }}"
+            x-data="{
+                timer: null,
+                init() { this.timer = setTimeout(() => this.$wire.dismissSuccess(), {{ DataGrid::SuccessMessageSeconds * 1000 }}) },
+                destroy() { clearTimeout(this.timer) },
+            }"
+        >{{ $actionResult['text'] }}</x-alert>
+    @elseif ($actionResult)
         <x-alert :tone="$actionResult['tone']">{{ $actionResult['text'] }}</x-alert>
     @endif
 
     <div class="data-grid-toolbar">
         {{--
-            Toolbar links, Search, Columns, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
+            Toolbar links, Search, Reorder and the grid's bulk actions share one row of identical buttons. Bulk actions run on the checked rows.
             While reordering, Save order and Cancel are the only buttons. Both rows sit on the right.
         --}}
         @if ($reordering)
@@ -85,9 +93,21 @@
             </div>
         @endif
 
-        {{-- The grid/list switch (when the grid has cards), then, like the Class of X tables: the row count, a drop-down to jump to any page, and a box to type how many rows a page shows. --}}
-        @if ($rows->total() > 0 || count($layouts) > 1 || $reordering)
+        {{-- The Show and Columns menus on the left; on the right the grid/list switch (when the grid has cards), the row count and a drop-down to jump to any page. --}}
+        @if ($hasShowMenu || $hasColumnsMenu || $rows->total() > 0 || count($layouts) > 1 || $reordering)
             <div class="data-grid-paging">
+                @if ($hasShowMenu || $hasColumnsMenu)
+                    <div class="data-grid-menus">
+                        @if ($hasShowMenu)
+                            @include('livewire.data-grid.show-menu')
+                        @endif
+
+                        @if ($hasColumnsMenu)
+                            @include('livewire.data-grid.columns-menu')
+                        @endif
+                    </div>
+                @endif
+
                 @if (count($layouts) > 1)
                     <div class="data-grid-layout-toggle" role="group" aria-label="View">
                         @foreach ($layouts as $layoutOption)
@@ -103,8 +123,8 @@
 
                 @if ($reordering)
                     <span class="data-grid-summary">Drag the rows into place, then click Save order.</span>
-                @elseif ($rows->total() > 0 && $showsAllRows)
-                    {{-- Every row is on this one page: no page picker or rows-per-page box. --}}
+                @elseif ($rows->total() > 0 && $rowsPerPage === null)
+                    {{-- Every row is on this one page: no page picker. --}}
                     <span class="data-grid-summary">{{ $rows->total() }} {{ Str::plural('row', $rows->total()) }}</span>
                 @elseif ($rows->total() > 0)
                     <span class="data-grid-summary">{{ $rows->firstItem() }}–{{ $rows->lastItem() }} of {{ $rows->total() }}</span>
@@ -122,20 +142,6 @@
                             wire:change="gotoPage($event.target.value)"
                         />
                     @endif
-
-                    {{-- Applies when the box loses focus or Enter is pressed. --}}
-                    <x-field
-                        :name="$gridId.'-per-page'"
-                        label="Rows per page"
-                        hide-label
-                        size="sm"
-                        type="number"
-                        min="1"
-                        :max="$maxPerPage"
-                        class="data-grid-per-page"
-                        wire:model.change.live="perPage"
-                    />
-                    <span class="data-grid-summary">per page</span>
                 @endif
             </div>
         @endif
@@ -182,46 +188,6 @@
         </x-modal>
     @endif
 
-    {{--
-        Each checkbox shows or hides a column while the page is open. In the grid view, cards have no headers to click,
-        so each sortable column's sort button sits here too. wire:ignore.self keeps the popup open while Livewire updates it.
-    --}}
-    @if ($hasColumnsPopup)
-        <x-modal :id="$columnsModalId" title="Columns" wire:ignore.self>
-            <div class="data-grid-form">
-                @if ($sortsInColumnsPopup)
-                    <p class="data-grid-hint">Check the columns to show. Click a column's arrows to sort the cards by it; the number is its place in the sort order.</p>
-                @endif
-
-                <div class="data-grid-column-list">
-                    @foreach ($allColumns as $column)
-                        @php $isShown = ! in_array($column->key, $hiddenColumns, true); @endphp
-
-                        <div class="data-grid-column-row">
-                            <x-checkbox
-                                :name="$gridId.'-column-'.$column->key"
-                                :label="$column->label"
-                                :checked="$isShown"
-                                :disabled="! $column->isHideable()"
-                                wire:key="column-{{ $column->key }}-{{ $isShown ? 'shown' : 'hidden' }}"
-                                wire:click="toggleColumn({{ Js::from($column->key) }})"
-                            />
-
-                            @if ($sortsInColumnsPopup && $column->isSortable())
-                                @include('livewire.data-grid.sort-button', ['showLabel' => false])
-                            @endif
-                        </div>
-                    @endforeach
-                </div>
-
-                <div class="data-grid-form-actions">
-                    <x-button type="button" wire:click="showAllColumns">Show all</x-button>
-                    <x-button type="button" data-modal-close>Done</x-button>
-                </div>
-            </div>
-        </x-modal>
-    @endif
-
     {{-- One popup for every action that asks for confirmation or values. wire:ignore.self keeps it open while Livewire updates its contents. --}}
     @if ($bulkActions->merge($rowActions)->contains(fn (Action $action) => $action->needsPopup()))
         <x-modal :id="$actionModalId" :title="$popupAction?->label ?? 'Action'" wire:ignore.self>
@@ -262,7 +228,7 @@
     @endif
 
     @if ($currentLayout === DataGrid::LayoutGrid)
-        {{-- Grid view: each row is a card drawn by the grid's cardFormat() view. Cards have no header row, so Select All sits above them (sorting is in the Columns popup). --}}
+        {{-- Grid view: each row is a card drawn by the grid's cardFormat() view. Cards have no header row, so Select All sits above them (sorting is in the Columns menu). --}}
         @if (! $reordering && $hasBulkActions)
             <div class="data-grid-card-bar">
                 @include('livewire.data-grid.page-checkbox', ['hideLabel' => false])

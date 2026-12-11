@@ -56,7 +56,6 @@ class AreasGrid extends DataGrid
             // Ascending puts active areas first.
             Column::make('is_active', 'Status')
                 ->sortable(fn (EloquentBuilder $query, string $direction) => $query->orderBy('is_active', $direction === 'asc' ? 'desc' : 'asc'))
-                ->hideable(false)
                 ->view('livewire.data-grid.cells.active-status'),
         ];
     }
@@ -91,14 +90,6 @@ class AreasGrid extends DataGrid
     protected function rowLabel(mixed $row): string
     {
         return $row->name;
-    }
-
-    /**
-     * A restaurant has only a few areas, so they all show on one page.
-     */
-    protected function defaultPerPage(): int
-    {
-        return 0;
     }
 
     private function restaurant(): Restaurant

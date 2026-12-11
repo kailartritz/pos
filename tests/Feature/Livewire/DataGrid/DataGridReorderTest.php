@@ -107,8 +107,10 @@ test('reorder mode lists every row on one page in saved order, with drag handles
         ->set('perPage', '2')
         ->assertSeeInOrder(['Apple', 'Banana'])
         ->assertDontSee('Cherry')
+        ->assertSeeHtml('data-grid-columns')
         ->call('startReorder')
         ->assertSet('reordering', true)
+        ->assertDontSeeHtml('data-grid-columns')
         ->assertSeeInOrder(['Banana', 'Cherry', 'Apple'])
         ->assertSeeHtml('wire:sort="moveRow"')
         ->assertSeeHtml('wire:sort:item="'.reorderItemId('Cherry').'"')
@@ -134,7 +136,9 @@ test('dragged rows stay unsaved until Save order saves them using the rows\' exi
 
     $grid->call('saveOrder')
         ->assertSet('reordering', false)
-        ->assertSee('Order saved.');
+        ->assertSee('Order saved.')
+        ->call('dismissSuccess')
+        ->assertDontSee('Order saved.');
 
     expect(savedPositions())->toBe(['Banana' => 10, 'Cherry' => 20, 'Apple' => 30]);
 });

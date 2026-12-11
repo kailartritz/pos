@@ -84,7 +84,7 @@ html:has(dialog[open]) {
         gap: 1rem;
     }
 
-    /* The action buttons, then the paging row below them, both on the right. */
+    /* The action buttons on the right, then the row right above the grid: the Show and Columns menus on the left, the paging on the right. */
     .data-grid-toolbar {
         display: flex;
         flex-direction: column;
@@ -94,14 +94,19 @@ html:has(dialog[open]) {
 
     .data-grid-paging {
         display: flex;
+        align-self: stretch;
         flex-wrap: wrap;
         align-items: center;
         justify-content: flex-end;
         gap: 0.75rem;
     }
 
-    .data-grid-per-page {
-        width: 4.5rem;
+    /* The Show and Columns menus. They push the rest of their row to the right. */
+    .data-grid-menus {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-right: auto;
     }
 
     .data-grid-summary {
@@ -169,14 +174,17 @@ html:has(dialog[open]) {
         display: flex;
         flex-direction: column;
         gap: 0.75rem;
+        padding: 0.5rem 1rem;
+        white-space: nowrap;
     }
 
-    .data-grid-hint {
-        font-size: 0.875rem;
-        color: var(--muted);
+    .data-grid-columns-footer {
+        margin-top: 0.25rem;
+        border-top: 1px solid var(--line);
+        padding-top: 0.25rem;
     }
 
-    /* A column in the Columns popup: its show/hide checkbox, and in the grid view its sort button on the right. */
+    /* A column in the Columns menu: its show/hide checkbox, and in the grid view its sort button on the right. */
     .data-grid-column-row {
         display: flex;
         align-items: center;
@@ -330,7 +338,7 @@ html:has(dialog[open]) {
         box-shadow: 0 1px 2px rgb(0 0 0 / 0.15);
     }
 
-    /* Grid view: the bar above the cards (check the page, sort), then the cards, wrapping and centered. */
+    /* Grid view: the bar above the cards (check the page, sort), then the cards, wrapping and filling each row from the left. */
     .data-grid-card-bar {
         display: flex;
         flex-wrap: wrap;
@@ -346,22 +354,35 @@ html:has(dialog[open]) {
     .data-grid-cards {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
         gap: 1.5rem;
     }
 
+    /* Every card is the same width, a third of the row, however many share its row. */
     .data-grid-card {
         display: flex;
-        flex: 1 1 18rem;
+        flex: none;
         flex-direction: column;
         gap: 0.75rem;
-        max-width: 22rem;
+        width: calc((100% - 3rem) / 3);
         border: 1px solid var(--line);
         border-radius: 0.75rem;
         background: var(--surface);
         padding: 1.25rem;
         font-size: 0.875rem;
         box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+    }
+
+    /* Two cards per row on tablets, one on phones. */
+    @media (max-width: 62rem) {
+        .data-grid-card {
+            width: calc((100% - 1.5rem) / 2);
+        }
+    }
+
+    @media (max-width: 40rem) {
+        .data-grid-card {
+            width: 100%;
+        }
     }
 
     /* Reorder mode: the grip each row or card is dragged by. */

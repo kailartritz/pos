@@ -195,7 +195,7 @@ test('a typed page size changes how many restaurants show and starts again at pa
         ->assertDontSee('Place 09');
 });
 
-test('a typed page size is kept between 1 and 100', function (string $typed, string $used) {
+test('a page size is kept between 1 and 100', function (string $typed, string $used) {
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
         ->set('perPage', $typed)
@@ -413,18 +413,16 @@ test('an unknown view is refused', function () {
         ->assertNotFound();
 });
 
-test('in the grid view the sort buttons are in the columns popup, not above the cards', function () {
+test('in the grid view the sort buttons are in the columns menu, not above the cards', function () {
     Restaurant::factory()->create(['name' => 'Harbor House']);
 
     Livewire::actingAs(User::factory()->create(['system_admin' => true]))
         ->test(RestaurantsGrid::class)
-        ->assertSee('to sort the cards by it')
         ->assertSee('Sort by Location')
         ->assertDontSeeHtml('data-grid-card-sorts')
         ->call('sortBy', 'location')
         ->assertSet('sort', 'location,status,name')
         ->call('showLayout', 'list')
-        ->assertDontSee('to sort the cards by it')
         ->assertDontSee('Sort by Location');
 });
 

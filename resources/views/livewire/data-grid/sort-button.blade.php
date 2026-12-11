@@ -1,10 +1,10 @@
 @use('Illuminate\Support\Js')
 
 {{--
-    The sort button for $column, in a table header or, for the grid view, the Columns popup. A sorted column shows its
+    The sort button for $column, in a table header or, for the grid view, the Columns menu. A sorted column shows its
     place in the sort order (1 = sorted first) and its direction. A column someone sorted by also gets a small red x
     that stops sorting by it. Uses $sorts, $sortPositions and $clearableSorts;
-    pass showLabel => false where the column name is already beside it (the Columns popup).
+    pass showLabel => false where the column name is already beside it (the Columns menu).
 --}}
 @php
     $sortDirection = $sorts[$column->key] ?? null;

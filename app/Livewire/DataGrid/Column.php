@@ -76,7 +76,7 @@ class Column
     }
 
     /**
-     * Whether people may hide this column from the grid's Columns popup. Every column may, unless this is false
+     * Whether people may hide this column from the grid's Columns menu. Every column may, unless this is false
      * (e.g. the column that names the row).
      */
     public function hideable(bool $hideable = true): self

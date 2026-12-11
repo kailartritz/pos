@@ -87,21 +87,31 @@ abstract class DataGrid extends Component
     public int $openActionRowCount = 0;
 
     /**
-     * The message from the last action that ran.
+     * The message from the last action that ran. A success message has an id and goes away by itself after
+     * SuccessMessageSeconds; an error stays until the next action.
      *
-     * @var array{tone: 'success'|'danger', text: string}|null
+     * @var array{tone: 'success'|'danger', text: string, id?: string}|null
      */
     #[Locked]
     public ?array $actionResult = null;
 
+    public const int SuccessMessageSeconds = 5;
+
     /**
-     * Rows per page, typed by the user (1 to MaxPerPage). Starts at defaultPerPage(). Kept in the URL as ?per_page=...
+     * Rows per page, picked in the Show menu: a number (1 to MaxPerPage) or PerPageAll. Starts at defaultPerPage().
+     * Kept in the URL as ?per_page=...
      * Ignored when defaultPerPage() is 0 (every row on one page).
      */
     #[Url(as: 'per_page', except: '25')]
     public string $perPage = '25';
 
     public const int MaxPerPage = 100;
+
+    /** The page sizes the Show menu offers, followed by PerPageAll. */
+    public const array PerPageOptions = [5, 10, 25, 50, 100];
+
+    /** The page size that shows every row on one page. */
+    public const string PerPageAll = 'all';
 
     /**
      * Keys of the columns the user hid. They stay hidden only while the page is open; it isn't saved anywhere.
@@ -231,7 +241,7 @@ abstract class DataGrid extends Component
 
     /**
      * The page size the grid starts at (1 to MaxPerPage). 0 shows every row on one page, with no page
-     * picker or rows-per-page box: use it only for lists that stay short, like a user's own restaurants.
+     * picker or Show menu: use it only for lists that stay short, like a user's own restaurants.
      */
     protected function defaultPerPage(): int
     {
@@ -278,7 +288,7 @@ abstract class DataGrid extends Component
     {
         $this->filterInputs = $this->filterValues;
 
-        if (! $this->showsAllRows() && ! request()->has('per_page')) {
+        if ($this->offersPageSizes() && ! request()->has('per_page')) {
             $this->perPage = (string) $this->defaultPerPage();
         }
 
@@ -342,11 +352,11 @@ abstract class DataGrid extends Component
     }
 
     /**
-     * A new page size is kept between 1 and MaxPerPage, and starts again at page 1.
+     * A new page size is kept between 1 and MaxPerPage (or PerPageAll), and starts again at page 1.
      */
     public function updatedPerPage(): void
     {
-        $this->perPage = (string) $this->rowsPerPage();
+        $this->perPage = (string) ($this->rowsPerPage() ?? self::PerPageAll);
         $this->resetPage();
     }
 
@@ -446,7 +456,17 @@ abstract class DataGrid extends Component
 
         $this->reordering = false;
         $this->pendingOrder = [];
-        $this->actionResult = ['tone' => 'success', 'text' => 'Order saved.'];
+        $this->showSuccess('Order saved.');
+    }
+
+    /**
+     * Called by the page once a success message has been up for SuccessMessageSeconds. Errors are left alone.
+     */
+    public function dismissSuccess(): void
+    {
+        if (($this->actionResult['tone'] ?? null) === 'success') {
+            $this->actionResult = null;
+        }
     }
 
     public function sortBy(string $key): void
@@ -580,7 +600,6 @@ abstract class DataGrid extends Component
             'columns' => collect($this->columns())->reject(fn (Column $column): bool => in_array($column->key, $hiddenColumns, true))->values()->all(),
             'allColumns' => $this->columns(),
             'hiddenColumns' => $hiddenColumns,
-            'columnsModalId' => $this->getId().'-columns',
             'layouts' => $this->availableLayouts(),
             'currentLayout' => $this->currentLayout(),
             'cardFormat' => $this->cardFormat(),
@@ -595,8 +614,8 @@ abstract class DataGrid extends Component
             'sortPositions' => array_flip(array_keys($sorts)),
             // Only sorts someone clicked can be cleared; the starting order (defaultSort()) has no x.
             'clearableSorts' => $this->reordering ? [] : array_keys($this->parseSorts($this->sort)),
-            'maxPerPage' => self::MaxPerPage,
-            'showsAllRows' => $this->showsAllRows(),
+            'offersPageSizes' => $this->offersPageSizes(),
+            'rowsPerPage' => $this->rowsPerPage(),
             'rowKey' => fn (mixed $row): string => $this->rowKey($row),
             'rowLabel' => fn (mixed $row): string => $this->rowLabel($row),
             'rowActions' => $actions->filter(fn (Action $action): bool => in_array($action->scope, [Action::ScopeRow, Action::ScopeLink], true))->values(),
@@ -608,27 +627,44 @@ abstract class DataGrid extends Component
     }
 
     /**
-     * The typed page size, kept between 1 and MaxPerPage. A blank or non-number entry means defaultPerPage().
+     * The picked page size, kept between 1 and MaxPerPage, or null for every row. Anything else in the URL means defaultPerPage().
      */
-    private function rowsPerPage(): int
+    private function rowsPerPage(): ?int
     {
+        if (! $this->offersPageSizes() || $this->perPage === self::PerPageAll) {
+            return null;
+        }
+
         $perPage = is_numeric($this->perPage) ? (int) $this->perPage : $this->defaultPerPage();
 
         return max(1, min(self::MaxPerPage, $perPage));
     }
 
-    private function showsAllRows(): bool
+    /**
+     * The id makes each message its own element on the page, so its 5 seconds start when it appears.
+     */
+    private function showSuccess(string $text): void
     {
-        return $this->defaultPerPage() === 0;
+        $this->actionResult = ['tone' => 'success', 'text' => $text, 'id' => (string) Str::uuid()];
     }
 
     /**
-     * One page of rows, or every row on a single page when the grid shows all rows.
+     * Whether the grid has a Show menu. One whose defaultPerPage() is 0 always shows every row.
+     */
+    private function offersPageSizes(): bool
+    {
+        return $this->defaultPerPage() !== 0;
+    }
+
+    /**
+     * One page of rows, or every row on a single page when all rows are shown.
      */
     private function paginateRows(EloquentBuilder|QueryBuilder $query): LengthAwarePaginator
     {
-        if (! $this->showsAllRows()) {
-            return $query->paginate($this->rowsPerPage());
+        $rowsPerPage = $this->rowsPerPage();
+
+        if ($rowsPerPage !== null) {
+            return $query->paginate($rowsPerPage);
         }
 
         $rows = $query->get();
@@ -731,7 +767,11 @@ abstract class DataGrid extends Component
     {
         $message = $action->run($rows, $input);
 
-        $this->actionResult = $message !== null ? ['tone' => 'success', 'text' => $message] : null;
+        $this->actionResult = null;
+
+        if ($message !== null) {
+            $this->showSuccess($message);
+        }
 
         if ($action->scope === Action::ScopeBulk) {
             $this->selected = [];

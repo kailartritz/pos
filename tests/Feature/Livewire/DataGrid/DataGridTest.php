@@ -252,6 +252,22 @@ test('the More menu holds a hidden copy of every toolbar button, running the sam
         ->and(substr_count($html, 'runAction(&#039;rename&#039;)'))->toBe(2);
 });
 
+test('the Columns menu offers Show all only while a column is hidden', function () {
+    Livewire::test(UsersWithEmailGrid::class)
+        ->assertSeeHtml('data-grid-columns')
+        ->assertDontSeeHtml('wire:click="showAllColumns"')
+        ->call('toggleColumn', 'email')
+        ->assertSeeHtml('wire:click="showAllColumns"')
+        ->call('showAllColumns')
+        ->assertDontSeeHtml('wire:click="showAllColumns"');
+});
+
+test('the Columns menu stays when no rows match', function () {
+    Livewire::test(UsersWithEmailGrid::class)
+        ->assertSeeHtml('data-grid-empty')
+        ->assertSeeHtml('data-grid-columns');
+});
+
 test('the last visible column cannot be hidden', function () {
     Livewire::actingAs(User::factory()->create())
         ->test(UsersByJoinDateGrid::class)
@@ -339,7 +355,20 @@ test('a grid with a page size of 0 shows every row with no paging controls', fun
         ->test(UsersPagedGrid::class)
         ->assertSee(['User000', 'User119'])
         ->assertSee('120 rows')
-        ->assertDontSeeHtml('wire:model.change.live="perPage"')
+        ->assertDontSeeHtml('data-grid-show')
+        ->assertDontSeeHtml('gotoPage');
+});
+
+test('All rows in the Show menu puts every row on one page', function () {
+    UsersPagedGrid::$pageSize = 25;
+    User::factory()->count(120)->sequence(fn ($sequence) => ['first_name' => sprintf('User%03d', $sequence->index)])->create();
+
+    Livewire::test(UsersPagedGrid::class)
+        ->assertSee(['Show 25', '1–25 of 120'])
+        ->call('gotoPage', '2')
+        ->set('perPage', 'all')
+        ->assertSet('perPage', 'all')
+        ->assertSee(['Show all rows', '120 rows', 'User000', 'User119'])
         ->assertDontSeeHtml('gotoPage');
 });
 
